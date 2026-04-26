@@ -306,6 +306,25 @@ def wait_for_submitter_pod(namespace, timeout=120) -> str:
     raise TimeoutError(f"Submitter pod khong xuat hien sau {timeout}s")
 
 
+def wait_for_driver_pod(namespace, timeout=300) -> str:
+    """Chờ driver pod xuất hiện sau khi submitter submit xong. Trả về pod name."""
+    print(f"  [k8s] Cho driver pod xuat hien ...")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        out, rc = _kubectl(
+            ["get", "pods", "-n", namespace,
+             "-l", "spark-role=driver",
+             "-o", "jsonpath={.items[*].metadata.name}"],
+            capture=True,
+        )
+        if rc == 0 and out.strip():
+            pod = out.strip().split()[0]
+            print(f"  [k8s] Driver pod: {pod}")
+            return pod
+        time.sleep(5)
+    raise TimeoutError(f"Driver pod khong xuat hien sau {timeout}s")
+
+
 def _stream_logs_bg(pod, namespace, log_path, stop_event):
     """Thread: stream kubectl logs → stdout + file cho đến khi pod xong hoặc stop_event."""
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
@@ -586,13 +605,14 @@ def main():
                     apply_job(args.job_yaml, ns)
                     t_start = time.monotonic()
 
-                    pod = wait_for_submitter_pod(ns, timeout=args.pod_timeout)
+                    wait_for_submitter_pod(ns, timeout=args.pod_timeout)
+                    driver_pod = wait_for_driver_pod(ns, timeout=300)
 
-                    # Stream logs trong background thread (không block)
+                    # Stream driver pod logs trong background thread (không block)
                     print(f"  [log] {log_path}")
                     log_thread = threading.Thread(
                         target=_stream_logs_bg,
-                        args=(pod, ns, log_path, stop_event),
+                        args=(driver_pod, ns, log_path, stop_event),
                         daemon=True,
                     )
                     log_thread.start()
