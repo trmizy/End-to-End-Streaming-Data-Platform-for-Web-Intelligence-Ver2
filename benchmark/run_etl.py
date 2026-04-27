@@ -43,7 +43,7 @@ PG_TABLES = [
 
 ETL_RUNS_COLS = [
     "dataset", "run_number", "timestamp_iso",
-    "t2_sec", "status", "notes",
+    "t2_sec", "launcher_sec", "status", "notes",
 ]
 ETL_SUMMARY_COLS = [
     "dataset", "runs_ok", "avg_t2_sec", "min_t2_sec", "max_t2_sec", "std_t2_sec",
@@ -388,6 +388,59 @@ def _poll_job_status(namespace, timeout, interval=15) -> str:
     return "timeout"
 
 
+_LOG_ERROR_PATTERNS = [
+    "CRITICAL ERROR",
+    "SparkException",
+    "Job aborted",
+    "UnknownHostException",
+    "Task failed 4 times",
+    "ERROR TaskSetManager",
+    "Traceback",
+]
+_LOG_SUCCESS_MARKERS = [
+    "ETL + Analytics hoàn tất",
+    "ETL + Analytics hoan tat",
+]
+
+
+def parse_launcher_time(log_path: str) -> float:
+    if not os.path.exists(log_path):
+        return 0.0
+    patterns = [
+        re.compile(r"Tổng thời gian:\s*([\d.]+)s"),
+        re.compile(r"Tong thoi gian:\s*([\d.]+)s"),
+        re.compile(r"Total time:\s*([\d.]+)s", re.I),
+    ]
+    with open(log_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            for pat in patterns:
+                m = pat.search(line)
+                if m:
+                    return float(m.group(1))
+    return 0.0
+
+
+def check_log_success(log_path: str) -> tuple:
+    if not os.path.exists(log_path):
+        return False, "log not found"
+    found_success = False
+    first_error = ""
+    with open(log_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if any(marker in line for marker in _LOG_SUCCESS_MARKERS):
+                found_success = True
+            if not first_error:
+                for pat in _LOG_ERROR_PATTERNS:
+                    if pat in line:
+                        first_error = pat
+                        break
+    if found_success and not first_error:
+        return True, ""
+    if first_error:
+        return False, first_error
+    return False, "no completion marker"
+
+
 # -- CSV logging ----------------------------------------------------------------
 
 def append_etl_run(row: dict, results_dir):
@@ -619,7 +672,8 @@ def main():
                     except Exception as e:
                         print(f"  [pg] WARNING truncate failed: {e}")
 
-                t_start = 0.0
+                t_start      = 0.0
+                launcher_sec = 0.0
                 stop_event = threading.Event()
                 log_thread = None
                 try:
@@ -648,13 +702,43 @@ def main():
                     log_thread.join(timeout=10)
 
                     if job_st == "succeeded":
-                        print(f"\n  -> T2 = {t2:.2f}s  [succeeded]")
+                        # Check 1: driver pod phase
+                        phase_out, _ = _kubectl(
+                            ["get", "pod", driver_pod, "-n", ns,
+                             "-o", "jsonpath={.status.phase}"],
+                            capture=True,
+                        )
+                        phase = phase_out.strip()
+                        if phase != "Succeeded":
+                            job_st = "failed"
+                            notes = f"driver pod phase={phase or 'unknown'}"
+                        else:
+                            # Check 2: driver container exit code
+                            ec_out, _ = _kubectl(
+                                ["get", "pod", driver_pod, "-n", ns,
+                                 "-o", "jsonpath={.status.containerStatuses[0].state.terminated.exitCode}"],
+                                capture=True,
+                            )
+                            if ec_out.strip() not in ("0", ""):
+                                job_st = "failed"
+                                notes = f"driver exitCode={ec_out.strip()}"
+                            else:
+                                # Check 3: log content
+                                log_ok, log_note = check_log_success(log_path)
+                                if not log_ok:
+                                    job_st = "failed"
+                                    notes = f"log: {log_note}"
+
+                    if job_st == "succeeded":
+                        launcher_sec = parse_launcher_time(log_path)
+                        print(f"\n  -> T2 = {t2:.2f}s  launcher = {launcher_sec:.1f}s  [succeeded]")
                         status = "ok"
                         notes  = ""
                         break
                     else:
                         print(f"\n  -> {job_st.upper()}  T2={t2:.2f}s")
-                        notes = f"job {job_st}"
+                        if not notes:
+                            notes = f"job {job_st}"
 
                 except Exception as e:
                     if t_start:
@@ -670,6 +754,7 @@ def main():
                 "run_number":    run_num,
                 "timestamp_iso": ts,
                 "t2_sec":        f"{t2:.2f}",
+                "launcher_sec":  f"{launcher_sec:.2f}",
                 "status":        status,
                 "notes":         notes,
             }

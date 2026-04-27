@@ -91,7 +91,7 @@ spec:
           - "--executor-cores"
           - "1"
           - "--conf"
-          - "spark.executor.instances=3"
+          - "spark.executor.instances=2"
           - "--conf"
           - "spark.executor.memoryOverhead=512m"
           - "--conf"
@@ -113,6 +113,12 @@ spec:
           - "spark.kubernetes.executor.request.cores=800m"
           - "--conf"
           - "spark.kubernetes.driver.request.cores=800m"
+          # ============================================================
+          # Node placement: executor chỉ trên workers, driver trên control1
+          - "--conf"
+          - "spark.kubernetes.executor.node.selector.spark-role=worker"
+          - "--conf"
+          - "spark.kubernetes.driver.node.selector.spark-role=driver"
           # ============================================================
           # Trỏ đến Entrypoint Launcher
           - "local:///opt/project/spark/jobs/launcher.py"
