@@ -307,9 +307,12 @@ def wait_for_submitter_pod(namespace, timeout=120) -> str:
 
 
 def wait_for_driver_pod(namespace, timeout=300) -> str:
-    """Chờ driver pod xuất hiện sau khi submitter submit xong. Trả về pod name."""
+    """Chờ driver pod xuất hiện VÀ container ở trạng thái Running trước khi stream log."""
     print(f"  [k8s] Cho driver pod xuat hien ...")
     deadline = time.monotonic() + timeout
+    pod = None
+
+    # Bước 1: chờ pod xuất hiện
     while time.monotonic() < deadline:
         out, rc = _kubectl(
             ["get", "pods", "-n", namespace,
@@ -320,9 +323,29 @@ def wait_for_driver_pod(namespace, timeout=300) -> str:
         if rc == 0 and out.strip():
             pod = out.strip().split()[0]
             print(f"  [k8s] Driver pod: {pod}")
-            return pod
+            break
         time.sleep(5)
-    raise TimeoutError(f"Driver pod khong xuat hien sau {timeout}s")
+
+    if pod is None:
+        raise TimeoutError(f"Driver pod khong xuat hien sau {timeout}s")
+
+    # Bước 2: chờ container Running (tránh BadRequest: ContainerCreating)
+    print(f"  [k8s] Cho container spark-kubernetes-driver san sang ...")
+    while time.monotonic() < deadline:
+        out, rc = _kubectl(
+            ["get", "pod", pod, "-n", namespace,
+             "-o", "jsonpath={.status.phase}"],
+            capture=True,
+        )
+        phase = out.strip()
+        if phase in ("Running", "Succeeded"):
+            print(f"  [k8s] Driver container san sang (phase={phase})")
+            return pod
+        if phase == "Failed":
+            raise RuntimeError(f"Driver pod {pod} failed truoc khi container start")
+        time.sleep(3)
+
+    raise TimeoutError(f"Driver container khong san sang sau {timeout}s")
 
 
 def _stream_logs_bg(pod, namespace, log_path, stop_event):
