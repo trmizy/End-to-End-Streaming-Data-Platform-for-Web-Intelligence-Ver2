@@ -1,0 +1,17 @@
+Dùng 2 lệnh này:
+
+kubectl delete job spark-etl-submitter -n spark-etl --ignore-not-found
+kubectl apply -f k8s/job.yaml
+
+Theo dõi tiếp:
+
+kubectl get pods -n spark-etl -w
+
+Xem log submitter:
+
+kubectl logs -f -n spark-etl job/spark-etl-submitter
+
+Khi driver mới lên thì xem log driver:
+
+kubectl get pods -n spark-etl
+kubectl logs -f -n spark-etl <ten-driver-moi>

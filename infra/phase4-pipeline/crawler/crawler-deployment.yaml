@@ -1,0 +1,54 @@
+# =============================================================
+# Crawler Deployment - Máy 4 (worker1)
+# Build image trước: docker build -t <registry>/bigdata-crawler:1.0 .
+# Đổi image: dùng DockerHub hoặc registry nội bộ của bạn
+# RAM: request 128Mi | limit 256Mi
+# =============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crawler
+  namespace: bigdata
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crawler
+  template:
+    metadata:
+      labels:
+        app: crawler
+    spec:
+      nodeSelector:
+        bigdata/crawler: "true"      # Ghim trên worker1 (Máy 4)
+
+      containers:
+        - name: crawler
+          # ── ĐỔI IMAGE này sau khi build và push lên registry ──
+          image: "your-dockerhub/bigdata-crawler:1.0"
+          imagePullPolicy: Always
+
+          env:
+            - name: KAFKA_BROKERS
+              value: "redpanda.bigdata.svc.cluster.local:9092"
+            - name: KAFKA_TOPIC
+              value: "crawler_data"
+            - name: TARGET_URL
+              value: "https://vnexpress.net"       # ← Thay URL nguồn dữ liệu
+            - name: CRAWL_INTERVAL_SECONDS
+              value: "30"
+
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+
+          # Restart nếu crawler bị treo
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import os; os.path.exists('/app/crawler.py')"]
+            initialDelaySeconds: 10
+            periodSeconds: 60

@@ -1,0 +1,86 @@
+Setup
+
+window:
+scp -rP 2222 "d:/HK2_2025-2026/DLL/Project/DATA_SPLIT" osboxes@127.0.0.1:~/BIG-DATA/DATA_SPLIT
+
+VM control1:
+kubectl apply -f rbac.yaml
+kubectl apply -f configmap.yaml
+kubectl apply -f secret.yaml
+kubectl apply -f k8s/job.yaml
+
+
+
+scp -P 2222 "d:/HK2_2025-2026/DLL/Project/BINANCE-DATA-1M-RESTAPI/benchmark/run_etl.py" \ osboxes@127.0.0.1:~/run_etl.py
+
+Cài:
+pip3 install boto3 psycopg2-binary
+
+kubectl delete pods -n spark-etl -l spark-role=driver --ignore-not-found
+kubectl delete pods -n spark-etl -l spark-role=executor --ignore-not-found
+kubectl delete job spark-etl-submitter -n spark-etl --ignore-not-found
+
+MINIO_ENDPOINT="100.74.195.110:30900" \
+MINIO_ACCESS_KEY="minioadmin" \
+MINIO_SECRET_KEY="Bigdata@MinIO2025" \
+MINIO_BUCKET="binance" \
+PG_HOST="localhost" \
+PG_PORT="30432" \
+PG_DBNAME="crypto_dw" \
+PG_USER="dwuser" \
+PG_PASSWORD="dwpassword" \
+python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5
+
+Nếu set up xong chỉ cần chạy lệnh này:
+python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5
+
+Script sẽ tự detect datasets từ MinIO và hiện menu:
+
+
+  [ 1]  100MB
+  [ 2]  250MB
+  ...
+  [all] Chay tat ca
+
+  > _
+
+
+Theo dõi job và pod:
+kubectl get jobs -n spark-etl
+kubectl get pods -n spark-etl
+kubectl logs -n spark-etl job/spark-etl-submitter
+
+Driver pod được tạo ra, lấy tên pod rồi xem log của nó:
+
+kubectl logs -n spark-etl -l spark-role=driver -f
+
+
+kubectl get pods -n spark-etl
+kubectl logs -n spark-etl <ten-driver-pod>
+
+
+Nếu job chạy xong, bước cuối là kiểm tra PostgreSQL để xác nhận dữ liệu đã được xử lý và ghi xuống DB:
+
+kubectl get pods -n bigdata -l app=postgres
+kubectl get svc -n bigdata postgres
+kubectl get endpoints -n bigdata postgres
+
+//POSTGRE
+kubectl exec -it -n bigdata postgres-fdfdcf754-nl6mb -- psql -U dwuser -d crypto_dw
+
+TRUNCATE TABLE mart_top_coins, fact_ticker_24h_snapshots, mart_trade_metrics, fact_recent_trades, fact_klines, dim_symbols RESTART IDENTITY CASCADE;
+
+
+SELECT COUNT(*) FROM dim_symbols;
+SELECT COUNT(*) FROM fact_klines;
+SELECT COUNT(*) FROM mart_trade_metrics;
+SELECT COUNT(*) FROM fact_ticker_24h_snapshots;
+SELECT COUNT(*) FROM mart_top_coins;
+
+SELECT MAX(open_time) FROM fact_klines;
+SELECT MAX(snapshot_time) FROM fact_ticker_24h_snapshots;
+SELECT MAX(computed_at) FROM mart_top_coins;
+
+SELECT * FROM fact_klines ORDER BY open_time DESC LIMIT 5;
+SELECT * FROM fact_ticker_24h_snapshots ORDER BY snapshot_time DESC LIMIT 5;
+SELECT * FROM mart_top_coins ORDER BY computed_at DESC, rank ASC LIMIT 20;

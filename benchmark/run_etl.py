@@ -236,11 +236,15 @@ def _kubectl(args_list, capture=False, check=True):
         subprocess.run(cmd, check=check)
 
 
-def patch_configmap(dataset, namespace):
-    patch = json.dumps({"data": {"MINIO_PREFIX_CSV_RAW": f"DATA_SPLIT/{dataset}/"}})
+def patch_configmap(dataset, namespace, skip_pg=True):
+    skip_pg_val = "true" if skip_pg else "false"
+    patch = json.dumps({"data": {
+        "MINIO_PREFIX_CSV_RAW": f"DATA_SPLIT/{dataset}/",
+        "ETL_SKIP_PG_WRITE": skip_pg_val,
+    }})
     _kubectl(["patch", "configmap", "etl-config",
               "-n", namespace, "--type", "merge", "-p", patch])
-    print(f"  [k8s] ConfigMap patched: MINIO_PREFIX_CSV_RAW=DATA_SPLIT/{dataset}/")
+    print(f"  [k8s] ConfigMap patched: MINIO_PREFIX_CSV_RAW=DATA_SPLIT/{dataset}/  ETL_SKIP_PG_WRITE={skip_pg_val}")
 
 
 def delete_old_job(namespace):
@@ -406,18 +410,34 @@ _LOG_SUCCESS_MARKERS = [
 def parse_launcher_time(log_path: str) -> float:
     if not os.path.exists(log_path):
         return 0.0
-    patterns = [
+    # Ưu tiên "Tổng thời gian xử lý Spark" (không tính PG write time)
+    # Fallback về "Tổng thời gian" nếu không có
+    spark_patterns = [
+        re.compile(r"Tổng thời gian xử lý Spark:\s*([\d.]+)s"),
+        re.compile(r"Tong thoi gian xu ly Spark:\s*([\d.]+)s"),
+    ]
+    total_patterns = [
         re.compile(r"Tổng thời gian:\s*([\d.]+)s"),
         re.compile(r"Tong thoi gian:\s*([\d.]+)s"),
         re.compile(r"Total time:\s*([\d.]+)s", re.I),
     ]
+    spark_time = 0.0
+    total_time = 0.0
     with open(log_path, encoding="utf-8", errors="replace") as f:
         for line in f:
-            for pat in patterns:
-                m = pat.search(line)
-                if m:
-                    return float(m.group(1))
-    return 0.0
+            if not spark_time:
+                for pat in spark_patterns:
+                    m = pat.search(line)
+                    if m:
+                        spark_time = float(m.group(1))
+                        break
+            if not total_time:
+                for pat in total_patterns:
+                    m = pat.search(line)
+                    if m:
+                        total_time = float(m.group(1))
+                        break
+    return spark_time if spark_time else total_time
 
 
 def check_log_success(log_path: str) -> tuple:
@@ -677,7 +697,8 @@ def main():
                 stop_event = threading.Event()
                 log_thread = None
                 try:
-                    patch_configmap(dataset, ns)
+                    is_last_run = (dataset == datasets[-1] and run_num == args.runs)
+                    patch_configmap(dataset, ns, skip_pg=not is_last_run)
                     delete_old_job(ns)
                     apply_job(args.job_yaml, ns)
                     t_start = time.monotonic()

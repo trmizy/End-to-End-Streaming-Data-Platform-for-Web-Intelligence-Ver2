@@ -1,0 +1,103 @@
+# =============================================================
+# PostgreSQL TEST config - tài nguyên giảm cho môi trường 6GB
+# Khác production:
+#   request: 512Mi → 128Mi  | limit: 768Mi → 256Mi
+#   shared_buffers: 192MB → 64MB
+# =============================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgresql-pvc
+  namespace: bigdata
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi     # ↓ Giảm từ 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgresql
+  namespace: bigdata
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgresql
+  template:
+    metadata:
+      labels:
+        app: postgresql
+    spec:
+      nodeSelector:
+        bigdata/postgresql: "true"
+      containers:
+        - name: postgresql
+          image: postgres:15-alpine
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: bigdata-credentials
+                  key: postgres-user
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bigdata-credentials
+                  key: postgres-password
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: bigdata-credentials
+                  key: postgres-db
+            - name: POSTGRES_INITDB_ARGS
+              value: "--encoding=UTF8"
+          args:
+            - postgres
+            - -c
+            - shared_buffers=64MB     # ↓ Giảm từ 192MB
+            - -c
+            - effective_cache_size=128MB
+            - -c
+            - max_connections=20
+            - -c
+            - work_mem=4MB
+          ports:
+            - containerPort: 5432
+          # ↓ Giảm so với production (512Mi/768Mi)
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "$(POSTGRES_USER)"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgresql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+  namespace: bigdata
+spec:
+  type: NodePort
+  selector:
+    app: postgresql
+  ports:
+    - port: 5432
+      targetPort: 5432
+      nodePort: 30432

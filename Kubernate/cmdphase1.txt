@@ -1,0 +1,29 @@
+//setup may ao lỗi trùng uuid
+//copy ra thu muc khác
+//doi uuid vdi
+
+cd "C:\Program Files\Oracle\VirtualBox"
+
+VBoxManage internalcommands sethduuid "D:\Big Data\Worker\Ubuntu Server 20.04.4 (64bit).vdi"
+
+//set rule ssh
+vào VirtualBox → Settings → Network → Adapter 1 (NAT) → Advanced → Port Forwarding
+//ấn dấu cộng
+Name: SSH
+Protocol: TCP
+Host IP: 127.0.0.1
+Host Port: 2222
+Guest IP: 
+Guest Port: 22
+
+//ssh
+ssh -p 2222 osboxes@127.0.0.1
+//copy file infra vào máy ảo, vào cmd máy thật
+scp -rP 2222 "đường dẫn infra" osboxes@127.0.0.1:~
+
+sudo bash infra/phase1-k3s/00-pre-setup.sh tenmay
+
+sudo systemctl stop k3s
+sudo systemctl stop k3s-agent
+sudo systemctl status k3s
+sudo systemctl status k3s-agent

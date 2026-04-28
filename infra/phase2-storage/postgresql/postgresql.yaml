@@ -1,0 +1,93 @@
+# =============================================================
+# PostgreSQL HA via CloudNativePG
+# Primary:  worker1  (label: bigdata/postgresql=true)
+# Replica:  master1  (label: bigdata/postgresql=true)
+# Failover: tự động bởi operator khi Primary chết
+# NodePort 30432: Máy 5 (Streamlit) kết nối vào đây
+# RAM: request 512Mi | limit 768Mi mỗi instance
+# =============================================================
+
+# --- Secret credentials cho CNPG (format: username/password) ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cnpg-app-secret
+  namespace: bigdata
+type: kubernetes.io/basic-auth
+stringData:
+  username: "bigdata"
+  password: "Bigdata@PG2025"
+---
+# --- CNPG Cluster: 2 instances (Primary + Replica) ---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgresql
+  namespace: bigdata
+spec:
+  instances: 2
+
+  postgresql:
+    parameters:
+      shared_buffers: "192MB"
+      effective_cache_size: "512MB"
+      max_connections: "50"
+      work_mem: "8MB"
+
+  bootstrap:
+    initdb:
+      database: bigdata_db
+      owner: bigdata
+      secret:
+        name: cnpg-app-secret
+
+  storage:
+    size: 10Gi
+    storageClass: local-path
+
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "768Mi"
+      cpu: "500m"
+
+  # Primary chạy worker1, Replica chạy master1
+  # podAntiAffinityType: required → 2 instance KHÔNG được cùng node
+  affinity:
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: bigdata/postgresql
+                operator: In
+                values: ["true"]
+
+  # Toleration để Primary/Replica có thể chạy trên master1 (có taint etcd-only)
+  tolerations:
+    - key: "bigdata/etcd-only"
+      operator: "Equal"
+      value: "true"
+      effect: "NoSchedule"
+---
+# --- NodePort Service: giữ nguyên địa chỉ kết nối cũ (port 30432) ---
+# Spark job và Crawler dùng địa chỉ này - không cần đổi config
+# Selector trỏ vào Primary pod hiện tại (CNPG tự cập nhật khi failover)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql-external
+  namespace: bigdata
+spec:
+  type: NodePort
+  selector:
+    cnpg.io/cluster: postgresql
+    cnpg.io/instanceRole: primary
+  ports:
+    - port: 5432
+      targetPort: 5432
+      nodePort: 30432
+      name: postgres

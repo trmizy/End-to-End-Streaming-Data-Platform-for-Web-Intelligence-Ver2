@@ -1,0 +1,171 @@
+# =============================================================
+# SparkApplication - Spark Structured Streaming
+# Kiến trúc 2: Driver ở Máy 4, Executor ở Máy 2, 3, 4
+# Checkpoint trên MinIO → tự phục hồi khi Driver/Executor chết
+#
+# Apply: kubectl apply -f spark-application.yaml
+# Xóa:   kubectl delete -f spark-application.yaml
+# Xem:   kubectl get sparkapplication -n bigdata
+#        kubectl describe sparkapplication bigdata-streaming -n bigdata
+# =============================================================
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: bigdata-streaming
+  namespace: bigdata
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  sparkVersion: "3.5.0"
+
+  # ── Image chứa code Spark + JARs (build ở Giai đoạn 4) ────
+  # Đổi thành registry của bạn sau khi build
+  image: "your-dockerhub/bigdata-spark:1.0"
+  imagePullPolicy: Always
+
+  # Entry point
+  mainApplicationFile: "local:///app/spark_streaming_job.py"
+
+  # ── Tự động restart khi job fail ───────────────────────────
+  restartPolicy:
+    type: Always
+    onFailureRetries: 3
+    onFailureRetryInterval: 15
+    onSubmissionFailureRetries: 3
+    onSubmissionFailureRetryInterval: 20
+
+  # ── Spark Configuration ────────────────────────────────────
+  sparkConf:
+    # --- MinIO (S3-compatible) cho Parquet và Checkpoint ---
+    "spark.hadoop.fs.s3a.endpoint":               "http://minio.bigdata.svc.cluster.local:9000"
+    "spark.hadoop.fs.s3a.path.style.access":      "true"
+    "spark.hadoop.fs.s3a.impl":                   "org.apache.hadoop.fs.s3a.S3AFileSystem"
+    "spark.hadoop.fs.s3a.connection.ssl.enabled": "false"
+    "spark.hadoop.fs.s3a.fast.upload":            "true"
+
+    # --- Checkpoint (quan trọng: đảm bảo recovery sau khi chết) ---
+    "spark.sql.streaming.checkpointLocation": "s3a://spark-checkpoints/streaming/"
+
+    # --- Kafka / Redpanda ---
+    "spark.streaming.kafka.consumer.cache.enabled": "false"
+
+    # --- Tuning cho 8GB/node ---
+    "spark.sql.shuffle.partitions":         "6"    # = số Executor × cores
+    "spark.default.parallelism":            "6"
+    "spark.serializer":                     "org.apache.spark.serializer.KryoSerializer"
+    "spark.sql.adaptive.enabled":           "true"
+    "spark.sql.adaptive.coalescePartitions.enabled": "true"
+
+    # --- Network timeout (Tailscale có thể có độ trễ nhỏ) ---
+    "spark.network.timeout":                "120s"
+    "spark.executor.heartbeatInterval":     "30s"
+
+  # ── Biến môi trường dùng chung Driver + Executor ───────────
+  # (credentials đọc từ Secret, không hardcode)
+  hadoopConf:
+    "fs.s3a.access.key": "minioadmin"           # Sẽ override bằng Secret ở dưới
+
+  # ── Driver: chạy trên Máy 4 (worker1) ─────────────────────
+  driver:
+    cores: 1
+    coreLimit: "1200m"
+    memory: "1500m"         # JVM heap
+    memoryOverhead: "512m"  # Off-heap → tổng K8s limit = ~2Gi
+    serviceAccount: spark
+
+    nodeSelector:
+      bigdata/spark-driver: "true"    # Chỉ Máy 4
+
+    labels:
+      app: bigdata-streaming
+      role: driver
+
+    env:
+      # Kafka / Redpanda
+      - name: KAFKA_BROKERS
+        value: "redpanda.bigdata.svc.cluster.local:9092"
+      - name: KAFKA_TOPIC
+        value: "crawler_data"
+
+      # MinIO
+      - name: MINIO_ENDPOINT
+        value: "http://minio.bigdata.svc.cluster.local:9000"
+      - name: MINIO_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: minio-root-user
+      - name: MINIO_SECRET_KEY
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: minio-root-password
+
+      # S3A credentials (cần thiết cho sparkConf hadoop)
+      - name: HADOOP_AWS_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: minio-root-user
+      - name: HADOOP_AWS_SECRET_KEY
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: minio-root-password
+
+      # PostgreSQL
+      - name: POSTGRES_URL
+        value: "jdbc:postgresql://postgresql.bigdata.svc.cluster.local:5432/bigdata_db"
+      - name: POSTGRES_USER
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: postgres-user
+      - name: POSTGRES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: postgres-password
+
+      # Checkpoint
+      - name: CHECKPOINT_DIR
+        value: "s3a://spark-checkpoints/streaming/"
+
+  # ── Executor: chạy trên Máy 2, 3, 4 (KHÔNG chạy Máy 1) ───
+  executor:
+    cores: 1
+    coreLimit: "1200m"
+    instances: 3            # 1 executor/node × 3 nodes (Máy 2, 3, 4)
+    memory: "2000m"
+    memoryOverhead: "512m"  # tổng K8s limit = ~2.5Gi/executor
+
+    nodeSelector:
+      bigdata/spark-executor: "true"  # master2, master3, worker1
+
+    # Đảm bảo mỗi node chỉ chạy tối đa 1 Executor Pod
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+                - key: spark-role
+                  operator: In
+                  values: ["executor"]
+            topologyKey: kubernetes.io/hostname
+
+    labels:
+      app: bigdata-streaming
+      role: executor
+
+    env:
+      - name: MINIO_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: minio-root-user
+      - name: MINIO_SECRET_KEY
+        valueFrom:
+          secretKeyRef:
+            name: bigdata-credentials
+            key: minio-root-password

@@ -1,0 +1,141 @@
+====================================================
+  HƯỚNG DẪN TRIỂN KHAI - GIAI ĐOẠN 3
+  Spark on Kubernetes: RBAC + Spark Operator
+====================================================
+
+YÊU CẦU TRƯỚC KHI BẮT ĐẦU
+---------------------------
+- Giai đoạn 2 đã hoàn tất (MinIO, Redpanda, PostgreSQL đều Running)
+- Kiểm tra: kubectl get pods -n bigdata
+  → Phải thấy minio-0/1/2, redpanda-0/1/2, postgresql-xxx ở STATUS Running
+
+THỰC HIỆN TẤT CẢ LỆNH TỪ MÁY 1
+---------------------------------
+
+
+====================================================
+BƯỚC 1: CÀI RBAC CHO SPARK (Quyền truy cập K8s)
+====================================================
+
+  kubectl apply -f infra/phase3-spark/rbac/spark-rbac.yaml
+
+Script tạo 3 tài nguyên:
+  - ServiceAccount "spark"   → định danh cho Spark Driver chạy trong cluster
+  - ClusterRole              → danh sách quyền: tạo/xóa Pod Executor, đọc Node...
+  - ClusterRoleBinding       → gán ClusterRole cho ServiceAccount spark
+
+Kiểm tra:
+  kubectl get serviceaccount spark -n bigdata
+  kubectl get clusterrolebinding spark-cluster-role-binding
+
+Kết quả mong đợi: 2 tài nguyên tồn tại, không có lỗi
+
+
+====================================================
+BƯỚC 2: CÀI SPARK OPERATOR
+====================================================
+
+  bash infra/phase3-spark/spark-operator/install-spark-operator.sh
+
+Script sẽ tự động:
+  [1/4] Cài Helm (nếu chưa có)
+  [2/4] Thêm Helm repo kubeflow/spark-operator
+  [3/4] Cài spark-operator vào namespace bigdata
+  [4/4] Tạo 2 buckets trên MinIO: spark-data, spark-checkpoints
+
+Thời gian: ~5-10 phút
+
+Kiểm tra spark-operator đang chạy:
+  kubectl get pods -n bigdata | grep spark-operator
+
+Kết quả mong đợi:
+  spark-operator-xxx   1/1   Running   bigdata
+
+
+====================================================
+BƯỚC 3: KIỂM TRA SAU CÀI ĐẶT
+====================================================
+
+# Xem toàn bộ pods bigdata
+kubectl get pods -n bigdata
+
+Kết quả mong đợi:
+  NAME                          READY  STATUS   NODE
+  minio-0                       1/1    Running  master1
+  minio-1                       1/1    Running  master2
+  minio-2                       1/1    Running  master3
+  redpanda-0                    1/1    Running  (master1/2/3)
+  redpanda-1                    1/1    Running  (master1/2/3)
+  redpanda-2                    1/1    Running  (master1/2/3)
+  redpanda-console-xxx          1/1    Running  worker1
+  postgresql-xxx                1/1    Running  worker1
+  spark-operator-xxx            1/1    Running  (bất kỳ node)
+
+# Kiểm tra SparkApplication CRD đã được đăng ký
+kubectl get crd | grep spark
+
+Kết quả mong đợi:
+  sparkapplications.sparkoperator.k8s.io
+  scheduledsparkapplications.sparkoperator.k8s.io
+
+# Kiểm tra 2 buckets trên MinIO
+kubectl exec -n bigdata minio-0 -- \
+  mc alias set local http://localhost:9000 minioadmin Bigdata@MinIO2025 2>/dev/null && \
+  kubectl exec -n bigdata minio-0 -- mc ls local/
+
+Kết quả mong đợi:
+  [...]  spark-checkpoints/
+  [...]  spark-data/
+
+
+====================================================
+GIẢI THÍCH: TẠI SAO CẦN SPARK OPERATOR?
+====================================================
+
+Không có spark-operator:
+  → Phải chạy spark-submit thủ công từ terminal
+  → Không có auto-restart khi job crash
+  → Không quản lý được như K8s resource
+
+Với spark-operator:
+  → Định nghĩa SparkJob bằng file YAML (SparkApplication CRD)
+  → kubectl apply -f job.yaml → operator tự tạo Driver + Executor pods
+  → Tự restart theo policy đã cấu hình
+  → Có thể xem log, status qua kubectl như các resource K8s khác
+
+
+====================================================
+XỬ LÝ LỖI THƯỜNG GẶP
+====================================================
+
+Lỗi: "cannot re-use a name that is still in use" khi chạy Helm install
+  → spark-operator đã cài trước đó:
+    helm uninstall spark-operator -n bigdata
+    bash infra/phase3-spark/spark-operator/install-spark-operator.sh
+
+Lỗi: "ImagePullBackOff" trên spark-operator pod
+  → Kéo image lại: kubectl delete pod -n bigdata -l app.kubernetes.io/name=spark-operator
+
+Lỗi: Bucket MinIO không tạo được (bước 4/4)
+  → MinIO chưa ready khi script chạy, tạo thủ công:
+    kubectl run minio-setup --rm -i --restart=Never \
+      --namespace bigdata \
+      --image=minio/mc:latest \
+      -- sh -c "
+        mc alias set m http://minio.bigdata.svc.cluster.local:9000 minioadmin Bigdata@MinIO2025
+        mc mb --ignore-existing m/spark-data
+        mc mb --ignore-existing m/spark-checkpoints
+      "
+
+Lỗi: CRD sparkapplications không tồn tại
+  → spark-operator cài chưa xong, chờ thêm 2-3 phút rồi kiểm tra lại
+
+Xem log spark-operator:
+  kubectl logs -n bigdata -l app.kubernetes.io/name=spark-operator --tail=50
+
+
+====================================================
+HOÀN TẤT GIAI ĐOẠN 3
+  → Tiếp theo: Giai đoạn 4 - Viết Spark Streaming Job và deploy pipeline
+    kubectl apply -f infra/phase4-pipeline/spark-job/spark-application.yaml
+====================================================

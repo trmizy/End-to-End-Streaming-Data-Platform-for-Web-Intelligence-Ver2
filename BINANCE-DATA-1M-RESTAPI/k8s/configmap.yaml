@@ -1,0 +1,22 @@
+# ============================================================
+# Kubernetes ConfigMap: Cấu hình chung (Namespace: spark-etl)
+# ============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: etl-config
+  namespace: spark-etl
+data:
+  # MinIO Internal Cluster DNS
+  MINIO_ENDPOINT: minio.bigdata.svc.cluster.local:9000
+  MINIO_BUCKET: "binance"
+  MINIO_SECURE: "false"
+  
+  # PostgreSQL Internal DNS (Postgres running in bigdata namespace)
+  JDBC_URL: jdbc:postgresql://postgres.bigdata.svc.cluster.local:5432/crypto_dw
+  
+  # Spark Application Config
+  TOP_N_SYMBOLS: "100"
+  DATA_BASE_PATH: "s3a://binance"
+  MINIO_PREFIX_CSV_RAW: "DATA_SPLIT/100MB/"
+  SPARK_APP_NAME: "CryptoDW-Spark-ETL-v1.5.0-csv-bench"

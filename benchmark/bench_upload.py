@@ -138,9 +138,20 @@ def upload_dataset(cfg, dataset, data_root, workers=4):
                 speed = (total_bytes / 1e6) * (done / len(files)) / elapsed if elapsed > 0 else 0
                 print(f"  [upload]   {done}/{len(files)} files  ({speed:.1f} MB/s est.) ...")
 
-    # HEAD fence trên file cuối để đảm bảo flush
-    s3 = _make_s3(cfg)
-    s3.head_object(Bucket=bucket, Key=f"{prefix}/{files[-1]}")
+    # Verify: HEAD-check sample files (first + last + 3 random) — tránh paginator timeout
+    s3v = _make_s3(cfg, read_timeout=30, connect_timeout=10, max_attempts=3)
+    sample = sorted({files[0], files[-1]} | set(random.sample(files, min(3, len(files)))))
+    missing = []
+    for fname in sample:
+        try:
+            s3v.head_object(Bucket=bucket, Key=f"{prefix}/{fname}")
+        except Exception:
+            missing.append(fname)
+    if missing:
+        raise RuntimeError(
+            f"Verify failed ({len(missing)}/{len(sample)} sample files missing): {missing}"
+        )
+    print(f"  [verify] OK: spot-checked {len(sample)}/{len(files)} files tren MinIO")
 
     t1 = time.monotonic() - t_start
     return t1, len(files), total_bytes

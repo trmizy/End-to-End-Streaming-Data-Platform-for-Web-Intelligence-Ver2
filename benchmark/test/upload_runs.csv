@@ -1,0 +1,10 @@
+dataset,run_number,timestamp_iso,files,bytes_total,t1_sec,throughput_mb_s,status,notes
+100MB,1,2026-04-25T02:55:22.898633,18,104854345,248.987,0.4,ok,
+100MB,2,2026-04-25T02:59:41.695603,18,104854345,376.830,0.3,ok,
+100MB,3,2026-04-25T03:06:07.536650,18,104854345,306.845,0.3,ok,
+100MB,1,2026-04-25T03:22:41.500861+00:00,18,104854345,412.857,0.3,ok,
+100MB,2,2026-04-25T03:29:54.525364+00:00,18,104854345,305.068,0.3,ok,
+100MB,3,2026-04-25T03:35:10.865206+00:00,18,104854345,251.637,0.4,ok,
+100MB,4,2026-04-25T03:39:32.088717+00:00,18,104854345,299.895,0.3,ok,
+100MB,5,2026-04-25T03:44:40.492095+00:00,18,104854345,378.381,0.3,ok,
+1GB,1,2026-04-25T03:50:58.877698+00:00,0,0,0.000,0,error,"Failed to upload d:/HK2_2025-2026/DLL/Project/DATA_SPLIT\1GB\trades_SENTUSDT_7d.csv to binance/DATA_SPLIT/1GB/trades_SENTUSDT_7d.csv: An error occurred (SlowDownWrite) when calling the PutObject operation (reached max retries: 4): Resource requested is unwritable, please reduce your request rate"

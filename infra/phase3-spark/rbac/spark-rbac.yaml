@@ -1,0 +1,70 @@
+# =============================================================
+# Spark on Kubernetes - RBAC
+# ServiceAccount "spark" cần quyền tạo/xóa Pod (Executor lifecycle)
+# Áp dụng: kubectl apply -f spark-rbac.yaml
+# =============================================================
+
+# --- ServiceAccount cho Spark Driver ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark
+  namespace: bigdata
+---
+# --- ClusterRole: quyền cần thiết cho Spark Driver ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: spark-cluster-role
+rules:
+  # Spark Driver tạo/xóa Pod Executor
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "create", "delete", "patch", "update"]
+
+  # Spark Driver tạo Service cho từng Executor
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+
+  # Spark đọc ConfigMap để lấy cấu hình
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch", "create", "delete", "update"]
+
+  # Spark cần đọc thông tin các node để scheduling
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+
+  # Cho phép Spark đọc namespace info
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list"]
+
+  # spark-operator cần theo dõi SparkApplication CRD
+  - apiGroups: ["sparkoperator.k8s.io"]
+    resources: ["sparkapplications", "scheduledsparkapplications"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["sparkoperator.k8s.io"]
+    resources: ["sparkapplications/status", "scheduledsparkapplications/status"]
+    verbs: ["get", "update", "patch"]
+
+  # Events để debug
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "update", "patch"]
+---
+# --- ClusterRoleBinding: gán ClusterRole cho ServiceAccount spark ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: spark-cluster-role-binding
+subjects:
+  - kind: ServiceAccount
+    name: spark
+    namespace: bigdata
+roleRef:
+  kind: ClusterRole
+  name: spark-cluster-role
+  apiGroup: rbac.authorization.k8s.io
