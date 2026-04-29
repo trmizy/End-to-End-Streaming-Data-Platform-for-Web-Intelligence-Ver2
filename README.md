@@ -40,26 +40,7 @@
 - **7 ngày aggTrades** (giao dịch chi tiết cho whale detection)
 - **Ticker 24h** hiện tại (1 request duy nhất, weight 40)
 - Rate limit tự động: 1,200 weight/phút — có exponential backoff khi nhận 429/5xx
-
-**Streaming Phase** — Real-time qua WebSocket:
-- Mở **300 streams** đồng thời (100 symbol × 3 stream: `@kline_1m`, `@ticker`, `@trade`)
-- Tối đa 200 streams/connection theo giới hạn Binance → tự pool đa kết nối
-- Tự động reconnect với backoff khi mất kết nối
-
-**Redpanda** — 3 topics:
-
-| Topic | Dữ liệu | Partition key |
-|---|---|---|
-| `binance.kline.1m.raw` | Nến 1 phút OHLCV | symbol |
-| `binance.ticker.raw` | Ticker 24h snapshot | symbol |
-| `binance.trade.raw` | Giao dịch cá nhân | symbol |
-
-**Consumer (`consumer_to_minio.py`)** đọc từ 3 topic song song, gom nhóm theo `(topic, symbol, date, hour)`. Khi buffer đạt **500 messages** hoặc **60 giây**, flush đồng thời vào 2 tầng:
-- **Bronze**: NDJSON — dữ liệu thô nguyên bản, không biến đổi
-- **Silver**: Parquet + Snappy — chuẩn hóa schema, nén hiệu quả
-
-Cơ chế **Backpressure**: tạm dừng poll khi buffer chưa flush vượt 500,000 messages.
-
+=> Lưu về hết dưới dạng csv.
 ---
 
 ### Giai đoạn 2 — Data Lake (MinIO — Medallion Architecture)
@@ -203,17 +184,17 @@ dim_symbols (PK: symbol_id)
 
 | Node | RAM | vCPU | Vai trò |
 |---|---|---|---|
-| control1 | 8.7 GB | 3 | Master + Spark Driver |
-| worker1 | 8.7 GB | 3 | Spark Executor 1 |
-| worker2 | 8.2 GB | 7 | Spark Executor 2 |
-| worker3 | 13.2 GB | 5 | Spark Executor 3 |
+| control1 | 8.7 GB | 5 | Master + Spark Driver + postgreSQL |
+| worker1 | 4 GB | 4 | Spark Executor 1 |
+| worker2 | 4 GB | 4 | Spark Executor 2 |
+| worker3 | 4 GB | 4 | Spark Executor 3 |
 
 ### Spark resource allocation
 
 | Pod | RAM | Overhead | CPU |
 |---|---|---|---|
-| Driver | 2 GB | 768 MB | 1 core |
-| Executor × 3 | 6 GB | 768 MB | 3 cores |
+| Driver | 2 GB | 512 MB | 1 core |
+| Executor × 3 | 1792 MB | 512 MB | 2 cores |
 
 ### Kubernetes manifests (`k8s/`)
 
@@ -227,167 +208,136 @@ dim_symbols (PK: symbol_id)
 | `postgres-nodeport.yaml` | NodePort service cho external access |
 | `executor-pod-template.yaml` | Tùy chỉnh Executor pod (node selector, tolerations) |
 
-### Tối ưu hiệu năng (v1.4.7 — Phase B)
-
-| Tham số | Giá trị | Tác dụng |
-|---|---|---|
-| `--executor-memory` | 6g | Tăng từ 4g — tận dụng RAM còn trống |
-| `--executor-cores` | 3 | 3 task song song / executor |
-| `spark.executor.memoryOverhead` | 768m | Off-heap buffer cho S3A + shuffle |
-| `fs.s3a.threads.max` | 50 | Đọc MinIO nhanh hơn (tăng từ 20) |
-| `fs.s3a.connection.maximum` | 100 | Pool kết nối S3A lớn hơn (tăng từ 50) |
-| `fs.s3a.fast.upload` | true | ByteBuffer upload — giảm latency ghi |
-| `sql.files.maxPartitionBytes` | 256 MB | Merge Parquet nhỏ thành partition lớn |
-| JDBC `batchsize` | 10,000 | Ghi PostgreSQL nhanh hơn 5× (tăng từ 2,000) |
-| JDBC `numPartitions` | 4 | 4 kết nối song song khi ghi staging |
-| `reWriteBatchedInserts` | true | Gộp nhiều VALUES vào 1 statement |
-| GC | G1GC | Giảm pause khi shuffle lớn |
-
----
 
 ## Cấu trúc thư mục
 
 ```
 BIG-DATA/
-├── main.py                       # Entry point — Producer (REST + WebSocket)
-├── redpanda_storage.py           # Kafka producer wrapper
-├── rest_collector.py             # Binance REST client (backfill)
-├── ws_collector.py               # WebSocket client (real-time)
-├── consumer_to_minio.py          # Consumer: Redpanda → MinIO (Bronze + Silver)
-├── silver_schema.py              # Chuẩn hóa kiểu dữ liệu Parquet
-├── s3_utils.py                   # Tiện ích MinIO
-├── config.py                     # Cấu hình tập trung (ingestion layer)
+├── main.py                          # Entry point — Producer (REST API)
+├── redpanda_storage.py              # Kafka producer wrapper
+├── rest_collector.py                # Binance REST client (backfill)
+├── ws_collector.py                  # WebSocket client (real-time)
+├── consumer_to_minio.py             # Consumer: Redpanda → MinIO (Bronze + Silver)
+├── silver_schema.py                 # Chuẩn hóa kiểu dữ liệu Parquet
+├── s3_utils.py                      # Tiện ích MinIO
+├── config.py                        # Cấu hình tập trung (ingestion layer)
+├── requirements.txt                 # Python dependencies
+├── Dockerfile                       # Root image (legacy)
+├── build_and_push.sh                # Build + push image từ root
+├── docker-compose.yml               # Local: Redpanda + Console
+├── docker-compose.processing.yml    # Local: Spark + PostgreSQL (test)
 │
-├── docker-compose.yml            # Local: Redpanda + Console
-├── docker-compose.processing.yml # Local: Spark + PostgreSQL (test)
-│
-├── spark_processing/             # === Spark ETL Production Image ===
-│   ├── Dockerfile                # apache/spark:3.5.4 + JARs
-│   ├── config.py                 # Spark config (MinIO, version)
-│   ├── build_and_push.sh         # Build + push lên Docker Hub
+├── spark_processing/                # === Spark ETL — Production Docker Image ===
+│   ├── Dockerfile                   # apache/spark:3.5.4 + JARs
+│   ├── config.py                    # Spark config (MinIO endpoint, version)
+│   ├── build_and_push.sh            # Build + push lên Docker Hub
 │   └── jobs/
-│       ├── launcher.py           # Preflight audit + orchestration
-│       ├── run_all.py            # 6-stage pipeline
-│       ├── etl_utils.py          # SparkSession (S3A, AQE, G1GC)
-│       ├── etl_dim_symbols.py    # Stage 1: Symbol dimension
-│       ├── etl_klines.py         # Stage 2: Fact klines 1m
-│       ├── etl_klines_resample.py# Stage 3: Resample 1m→5m/15m/30m/1h/4h/1d
-│       ├── etl_trades.py         # Stage 4: Trade metrics + whale detection
-│       ├── etl_ticker_24h.py     # Stage 5: Ticker 24h snapshots
-│       └── analysis_top_coins.py # Stage 6: Top 10 scoring + signals
+│       ├── launcher.py              # Preflight audit + orchestration
+│       ├── run_all.py               # 6-stage pipeline với timing log
+│       ├── etl_utils.py             # SparkSession (S3A, AQE, G1GC)
+│       ├── etl_dim_symbols.py       # Stage 1: Symbol dimension
+│       ├── etl_klines.py            # Stage 2: Fact klines 1m
+│       ├── etl_klines_resample.py   # Stage 3: Resample 1m→5m/15m/30m/1h/4h/1d
+│       ├── etl_trades.py            # Stage 4: Trade metrics + whale detection
+│       ├── etl_ticker_24h.py        # Stage 5: Ticker 24h snapshots
+│       ├── analysis_top_coins.py    # Stage 6: Top 10 scoring + signals
+│       ├── streaming_klines.py      # Spark Structured Streaming (Redpanda → PG)
+│       ├── fast_ping_minio.py       # Kiểm tra kết nối MinIO nhanh
+│       └── test_read_minio.py       # Test đọc Parquet từ MinIO
 │
-├── k8s/                          # === Kubernetes Manifests ===
-│   ├── job.yaml
-│   ├── rbac.yaml
-│   ├── secret.yaml.template
-│   ├── configmap.yaml
-│   ├── postgres-stack.yaml
-│   ├── postgres-nodeport.yaml
-│   └── executor-pod-template.yaml
+├── spark/                           # === Spark ETL — Development / Local ===
+│   └── jobs/                        # (mirror spark_processing/jobs, dùng local[*])
+│       ├── launcher.py
+│       ├── run_all.py
+│       ├── etl_utils.py
+│       ├── etl_dim_symbols.py
+│       ├── etl_klines.py
+│       ├── etl_klines_resample.py
+│       ├── etl_trades.py
+│       ├── etl_ticker_24h.py
+│       ├── analysis_top_coins.py
+│       ├── streaming_klines.py
+│       ├── fast_ping_minio.py
+│       └── test_read_minio.py
+│
+├── k8s/                             # === Kubernetes Manifests ===
+│   ├── job.yaml                     # Spark Job (Driver + Executors)
+│   ├── rbac.yaml                    # ServiceAccount + Role cho Spark
+│   ├── secret.yaml.template         # Credentials MinIO, PostgreSQL, Binance
+│   ├── configmap.yaml               # Biến môi trường (MinIO endpoint, JDBC URL)
+│   ├── postgres-stack.yaml          # PostgreSQL StatefulSet + PVC + ClusterIP
+│   ├── postgres-nodeport.yaml       # PostgreSQL NodePort (external access)
+│   ├── executor-pod-template.yaml   # Tùy chỉnh Executor pod
+│   └── spark-operator/              # Spark Operator (alternative deploy)
+│       ├── install.sh
+│       ├── rbac.yaml
+│       └── spark-application.yaml
 │
 ├── postgres/
-│   └── init.sql                  # DDL: 6 bảng Gold layer
+│   └── init.sql                     # DDL: 6 bảng Gold layer
 │
-├── full-stack/                   # === Web Dashboard ===
-│   ├── BACKEND/                  # Node.js + Express + Prisma
-│   └── FRONTEND/                 # React 19 + Vite + TailwindCSS
+├── full-stack/                      # === Web Dashboard ===
+│   ├── BACKEND/                     # Node.js + Express + Prisma ORM
+│   │   ├── Dockerfile
+│   │   ├── docker-compose.yml
+│   │   ├── package.json
+│   │   ├── init.sql
+│   │   ├── prisma/                  # Prisma schema
+│   │   └── src/
+│   │       ├── server.js
+│   │       ├── config/              # database.js, env.js
+│   │       ├── controllers/         # MarketController.js, TopCoinController.js
+│   │       ├── repositories/        # MarketRepository.js, TopCoinRepository.js
+│   │       ├── routes/              # marketRoutes.js, topCoinRoutes.js
+│   │       └── services/            # MarketService.js, TopCoinService.js
+│   └── FRONTEND/                    # React 19 + Vite + TailwindCSS
+│       ├── index.html
+│       ├── vite.config.js
+│       ├── tailwind.config.js
+│       ├── package.json
+│       └── src/
+│           ├── App.jsx
+│           ├── main.jsx
+│           ├── api/                 # marketApi.js
+│           └── components/
+│               ├── CandlestickChart.jsx   # Canvas chart (lightweight-charts)
+│               ├── TopCoinsChart.jsx      # Top 10 coins + signal
+│               ├── Ticker24h.jsx
+│               ├── TradesList.jsx
+│               ├── CoinFilter.jsx
+│               ├── IntervalSelector.jsx
+│               └── SymbolSelector.jsx
 │
-├── code-stream/                  # === Tiện ích thu thập lịch sử ===
-│   ├── stream_binance.py         # Historical data downloader
-│   └── stream_trades_bulk.py     # Bulk trades downloader
+├── code-stream/                     # === Tiện ích thu thập lịch sử ===
+│   ├── stream_binance.py            # Historical data downloader
+│   ├── stream_trades_bulk.py        # Bulk trades downloader
+│   └── requirements.txt
 │
-├── benchmark/                    # === So sánh Spark vs Hadoop ===
-│   ├── BENCHMARK_CRITERIA.md     # Tiêu chí đánh giá
-│   ├── test/
-│   ├── templates/
-│   └── results/
+├── benchmark/                       # === Benchmark Spark vs Hadoop ===
+│   ├── BENCHMARK_CRITERIA.md        # Tiêu chí đánh giá
+│   ├── run_benchmark.py             # Entry point benchmark
+│   ├── bench_etl.py                 # Đo thời gian ETL
+│   ├── bench_upload.py              # Đo thời gian upload CSV → MinIO
+│   ├── preflight.py                 # Kiểm tra điều kiện trước khi chạy
+│   ├── trigger_spark.py             # Kích hoạt Spark Job qua K8s API
+│   ├── upload_to_minio.py           # Upload dataset CSV
+│   ├── verify.py                    # Xác minh kết quả
+│   ├── log_results.py               # Ghi kết quả ra CSV
+│   ├── cleanup.py                   # Dọn dẹp sau benchmark
+│   ├── run_bench.sh / run_bench.bat # Script chạy benchmark
+│   ├── templates/                   # spark_submit_cmd.sh.tpl, executor-pod-template.yaml
+│   └── results/                     # checkpoint.json, upload_runs.csv, upload_summary.csv
 │
-├── scripts/                      # === Công cụ vận hành ===
-│   ├── scan_silver_schemas.py    # Phát hiện Parquet schema drift
-│   └── rewrite_mixed_parquet.py  # Sửa DOUBLE→STRING in-place
+├── scripts/                         # === Công cụ vận hành ===
+│   ├── scan_silver_schemas.py       # Phát hiện Parquet schema drift
+│   ├── rewrite_mixed_parquet.py     # Sửa DOUBLE→STRING in-place trên MinIO
+│   └── setup_control_spark.sh       # Cài đặt Spark trên control node
 │
-├── hadoop/                       # Hadoop utilities
-├── scratch/                      # Code thử nghiệm
-├── DATA_DICTIONARY.md            # Mô tả chi tiết các trường dữ liệu
-└── .env.example                  # Template biến môi trường
+├── hadoop/
+│   └── bin/                         # winutils.exe, hadoop.dll (Windows compat)
+├── scratch/
+│   └── emergency_ingest_v2.py       # Code thử nghiệm
+├── DATA_DICTIONARY.md               # Mô tả chi tiết các trường dữ liệu
+└── .env.example                     # Template biến môi trường
 ```
 
----
-
-## Hướng dẫn vận hành
-
-### 1. Khởi động Ingestion (máy local)
-
-```bash
-# Khởi động Redpanda
-docker compose up -d
-
-# Terminal 1 — Producer
-python main.py
-
-# Terminal 2 — Consumer
-python consumer_to_minio.py
-```
-
-### 2. Triển khai Spark ETL trên Kubernetes
-
-```bash
-# Build và push image (Windows)
-cd spark_processing
-docker build -t huytrongbeou1310/bigdata_spark_postgresql:v1.4.7 .
-docker push huytrongbeou1310/bigdata_spark_postgresql:v1.4.7
-
-# Triển khai Job (trên control1)
-kubectl delete job -n spark-etl spark-etl-submitter --ignore-not-found
-kubectl apply -f k8s/job.yaml
-
-# Theo dõi log — cách ổn định qua mạng Tailscale
-kubectl cp spark-etl/<driver-pod-name>:/tmp/etl_run.log /tmp/etl_run.log
-tail -50 /tmp/etl_run.log
-
-# Dọn dẹp sau khi xong
-kubectl delete all -n spark-etl
-```
-
-### 3. Xử lý Schema Drift
-
-Khi Spark báo lỗi `Parquet column cannot be converted: Expected STRING, Found DOUBLE`:
-
-```bash
-# Scan toàn bộ Silver layer, tìm file schema sai
-python scripts/scan_silver_schemas.py --topic klines --out /tmp/klines_scan.csv
-
-# Rewrite in-place trên MinIO: ép DOUBLE → STRING
-python scripts/rewrite_mixed_parquet.py --input /tmp/klines_scan.csv
-```
-
-### 4. Khởi động Web Dashboard (local)
-
-```bash
-# Backend
-cd full-stack/BACKEND
-npm install && npm run dev
-
-# Frontend
-cd full-stack/FRONTEND
-npm install && npm run dev
-```
-
----
-
-## Biến môi trường
-
-Sao chép `.env.example` thành `.env`:
-
-```env
-BINANCE_API_KEY=your_api_key_here
-BINANCE_SECRET_KEY=your_secret_key_here
-```
-
-Kubernetes credentials qua `k8s/secret.yaml.template`:
-- `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`
-- `JDBC_USER`, `JDBC_PASSWORD`
-
----
-
-*Phiên bản hiện tại: **v1.4.7 — Phase B: Aggressive Performance Tuning***
