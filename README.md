@@ -155,7 +155,7 @@ launcher.py
 
 ---
 
-### Giai đoạn 4 — Gold Layer (PostgreSQL 16)
+### Giai đoạn 4 — Serving Layer (PostgreSQL 16)
 
 | Bảng | Loại | Grain | Chiến lược ghi |
 |---|---|---|---|
@@ -168,7 +168,7 @@ launcher.py
 
 ---
 
-### Giai đoạn 5 — Serving Layer (Node.js + React)
+### Giai đoạn 5 — Visualization Layer (Node.js + React)
 
 **Backend** (`full-stack/BACKEND/`) — Node.js + Express + Prisma ORM:
 - REST endpoints: `/klines/:symbol/:interval`, `/ticker/:symbol`, `/top-coins`, `/trade-metrics`
