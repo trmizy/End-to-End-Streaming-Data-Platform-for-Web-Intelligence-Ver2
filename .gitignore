@@ -1,0 +1,43 @@
+# Large data files
+data/
+*.rar
+
+# Build outputs
+target/
+*.jar
+*.class
+*.war
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.venv/
+venv/
+env/
+
+# CSV results
+*.csv
+
+# Node
+node_modules/
+npm-debug.log
+
+# Misc
+.env
+.env.local
+*.log
