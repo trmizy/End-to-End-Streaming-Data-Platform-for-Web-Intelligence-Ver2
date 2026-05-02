@@ -35,3 +35,8 @@ derby.log
 # Infrastructure
 k8s/secret.yaml
 spark/jars/
+
+#ignore data, txt, docx
+DATA_SPLIT/
+*.txt
+*.docx

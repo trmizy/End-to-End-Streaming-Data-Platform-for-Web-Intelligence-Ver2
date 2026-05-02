@@ -79,3 +79,8 @@ def run(spark, jdbc_url, jdbc_props, data_base_path):
     print(f"[dim_symbols]   -> UPSERT + don dep xong ({time.time()-_t:.1f}s)")
 
     print(f"[dim_symbols] HOAN TAT: {len(symbols)} symbols trong {time.time()-_start:.1f}s")
+
+    # Trả về synthetic sym_map {symbol_code: sequential_id} để stages sau dùng
+    # khi SKIP_PG=true (tránh đọc lại từ PostgreSQL trống).
+    # sequential_id 1-based, khớp với PostgreSQL SERIAL khi DB được TRUNCATE RESTART IDENTITY.
+    return {code: idx + 1 for idx, (code, _, _) in enumerate(symbols)}

@@ -116,7 +116,7 @@ def run(spark, jdbc_url, jdbc_props):
     )
 
     def pct_rank(col_name: str) -> F.Column:
-        w = Window.orderBy(F.col(col_name).asc())
+        w = Window.partitionBy(F.lit(1)).orderBy(F.col(col_name).asc())
         return F.percent_rank().over(w)
 
     scored = (
@@ -136,7 +136,7 @@ def run(spark, jdbc_url, jdbc_props):
     # Bước 6/6: Final ranking + signal + ghi mart_top_coins
     _t = time.time()
     print(f"[top_coins] Buoc 6/6: Final ranking TOP {TOP_N} + ghi mart_top_coins ...")
-    w_final = Window.orderBy(F.col("long_term_score").desc())
+    w_final = Window.partitionBy(F.lit(1)).orderBy(F.col("long_term_score").desc())
     result = (
         scored
         .coalesce(1)
