@@ -32,6 +32,7 @@ import json
 import os
 import random
 import re
+import socket
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -46,7 +47,7 @@ RESULTS_DIR = os.path.join(BENCH_DIR, "results")
 
 RUNS_COLS = [
     "dataset", "run_number", "timestamp_iso",
-    "files", "bytes_total", "t1_sec", "throughput_mb_s", "status", "notes",
+    "files", "bytes_total", "t1_sec", "throughput_mb_s", "ping_ms", "status", "notes",
 ]
 SUMMARY_COLS = [
     "dataset", "runs_ok", "files", "bytes_total",
@@ -71,6 +72,24 @@ def _make_s3(cfg, read_timeout=120, connect_timeout=10, max_attempts=10):
             connect_timeout=connect_timeout,
         ),
     )
+
+
+def measure_ping_ms(endpoint: str, samples: int = 5):
+    """TCP-connect RTT đến MinIO endpoint (1 RTT = SYN+SYN-ACK). Trả về avg ms hoặc None."""
+    host, _, port_str = endpoint.partition(":")
+    port = int(port_str) if port_str else 9000
+    times = []
+    for _ in range(samples):
+        try:
+            t0 = time.monotonic()
+            sock = socket.create_connection((host, port), timeout=2)
+            elapsed = (time.monotonic() - t0) * 1000
+            sock.close()
+            times.append(elapsed)
+        except Exception:
+            pass
+        time.sleep(0.05)
+    return statistics.mean(times) if times else None
 
 
 def _delete_with_retry(s3, bucket, key, max_attempts=5):
@@ -543,6 +562,12 @@ def main():
             print(f"\n[{dataset}] Run {run_num}/{args.runs}  {ts}"
                   + ("  [KEEP]" if is_last else "  [delete after]"))
 
+            ping_ms = measure_ping_ms(cfg["minio_endpoint"])
+            if ping_ms is not None:
+                print(f"  [net] MinIO RTT: {ping_ms:.2f}ms  ({cfg['minio_endpoint']})")
+            else:
+                print(f"  [net] MinIO RTT: N/A (ping failed)")
+
             status = "ok"
             notes  = ""
             t1 = n_files = n_bytes = 0
@@ -578,6 +603,7 @@ def main():
                 "bytes_total":     n_bytes,
                 "t1_sec":          f"{t1:.3f}",
                 "throughput_mb_s": f"{(n_bytes/1e6)/t1:.1f}" if t1 > 0 else "0",
+                "ping_ms":         f"{ping_ms:.2f}" if ping_ms is not None else "",
                 "status":          status,
                 "notes":           notes,
             }

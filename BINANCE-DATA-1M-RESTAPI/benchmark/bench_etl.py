@@ -16,7 +16,7 @@ In bảng tích lũy sau mỗi dataset hoàn thành:
 Chạy trên Control Node (driver chạy local, executors là K8s pods):
   python benchmark/bench_etl.py \\
       --launcher spark_processing/jobs/launcher.py \\
-      --control-ip 100.74.195.110 \\
+      --control-ip 192.168.137.10 \\
       --runs 5
 
 Kết quả:

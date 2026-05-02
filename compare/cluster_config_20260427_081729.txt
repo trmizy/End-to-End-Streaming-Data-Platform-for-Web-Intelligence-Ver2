@@ -1,0 +1,1293 @@
+============================================================
+CLUSTER CONFIG REPORT
+Generated at: Mon 27 Apr 2026 08:17:29 AM UTC
+User: hadoop
+Host: master
+============================================================
+
+==================== MASTER BASIC INFO ====================
+master
+hadoop
+/home/hadoop
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enp0s3           UP             10.0.2.15/24 fd17:625c:f037:2:a00:27ff:fed1:e89d/64 fe80::a00:27ff:fed1:e89d/64 
+tailscale0       UNKNOWN        100.116.75.54/32 fd7a:115c:a1e0::903a:4b36/128 fe80::154a:9857:8bdb:7c14/64 
+
+CPU cores:
+5
+
+CPU detail:
+CPU(s):                             5
+On-line CPU(s) list:                0-4
+Thread(s) per core:                 1
+Core(s) per socket:                 5
+Socket(s):                          1
+Model name:                         AMD Ryzen 7 4800H with Radeon Graphics
+CPU MHz:                            2894.588
+NUMA node0 CPU(s):                  0-4
+
+RAM:
+              total        used        free      shared  buff/cache   available
+Mem:          8.3Gi       1.5Gi       4.8Gi       140Mi       2.0Gi       6.3Gi
+Swap:          13Gi          0B        13Gi
+
+Disk:
+Filesystem      Size  Used Avail Use% Mounted on
+udev            4.1G     0  4.1G   0% /dev
+tmpfs           846M  1.2M  844M   1% /run
+/dev/sda2       232G   14G  207G   6% /
+tmpfs           4.2G   16K  4.2G   1% /dev/shm
+tmpfs           5.0M     0  5.0M   0% /run/lock
+tmpfs           4.2G     0  4.2G   0% /sys/fs/cgroup
+/dev/loop0       62M   62M     0 100% /snap/core20/1328
+/dev/loop2       68M   68M     0 100% /snap/lxd/21835
+/dev/loop1       64M   64M     0 100% /snap/core20/2769
+/dev/loop4       50M   50M     0 100% /snap/snapd/26865
+/dev/loop3       92M   92M     0 100% /snap/lxd/38688
+/dev/loop5       49M   49M     0 100% /snap/snapd/26382
+/dev/sda5       250G  5.8G  231G   3% /home
+/dev/sda3       275M  114M  140M  45% /boot
+tmpfs           846M     0  846M   0% /run/user/1000
+tmpfs           846M     0  846M   0% /run/user/1001
+
+Java:
+openjdk version "11.0.27" 2025-04-15
+OpenJDK Runtime Environment (build 11.0.27+6-post-Ubuntu-0ubuntu120.04)
+OpenJDK 64-Bit Server VM (build 11.0.27+6-post-Ubuntu-0ubuntu120.04, mixed mode, sharing)
+
+Hadoop:
+/opt/hadoop/bin/hadoop
+Hadoop 3.3.6
+Source code repository https://github.com/apache/hadoop.git -r 1be78238728da9266a4f88195058f08fd012bf9c
+Compiled by ubuntu on 2023-06-18T08:22Z
+Compiled on platform linux-x86_64
+Compiled with protoc 3.7.1
+From source with checksum 5652179ad55f76cb287d9c633bb53bbd
+This command was run using /opt/hadoop/share/hadoop/common/hadoop-common-3.3.6.jar
+
+HDFS:
+/opt/hadoop/bin/hdfs
+Hadoop 3.3.6
+Source code repository https://github.com/apache/hadoop.git -r 1be78238728da9266a4f88195058f08fd012bf9c
+Compiled by ubuntu on 2023-06-18T08:22Z
+Compiled on platform linux-x86_64
+Compiled with protoc 3.7.1
+From source with checksum 5652179ad55f76cb287d9c633bb53bbd
+This command was run using /opt/hadoop/share/hadoop/common/hadoop-common-3.3.6.jar
+
+YARN:
+/opt/hadoop/bin/yarn
+Hadoop 3.3.6
+Source code repository https://github.com/apache/hadoop.git -r 1be78238728da9266a4f88195058f08fd012bf9c
+Compiled by ubuntu on 2023-06-18T08:22Z
+Compiled on platform linux-x86_64
+Compiled with protoc 3.7.1
+From source with checksum 5652179ad55f76cb287d9c633bb53bbd
+This command was run using /opt/hadoop/share/hadoop/common/hadoop-common-3.3.6.jar
+
+==================== HADOOP ENV ====================
+HADOOP_HOME=/opt/hadoop
+HADOOP_COMMON_HOME=/opt/hadoop
+HADOOP_HDFS_HOME=/opt/hadoop
+HADOOP_MAPRED_HOME=/opt/hadoop
+HADOOP_YARN_HOME=/opt/hadoop
+HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:/opt/hadoop/bin:/opt/hadoop/sbin:/opt/hadoop/bin:/opt/hadoop/sbin
+
+==================== HADOOP CONFIG FILES ====================
+
+----- core-site.xml -----
+<configuration>
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://100.116.75.54:9000</value>
+    </property>
+</configuration>
+
+----- hdfs-site.xml -----
+<configuration>
+    <property>
+        <name>dfs.replication</name>
+        <value>1</value>
+    </property>
+
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>file:///data/hdfs/namenode</value>
+    </property>
+
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>file:///data/hdfs/datanode</value>
+    </property>
+</configuration>
+
+----- yarn-site.xml -----
+<configuration>
+    <property>
+        <name>yarn.nodemanager.aux-services</name>
+        <value>mapreduce_shuffle</value>
+    </property>
+
+    <property>
+        <name>yarn.resourcemanager.hostname</name>
+        <value>100.116.75.54</value>
+    </property>
+
+    <property>
+        <name>yarn.application.classpath</name>
+        <value>/opt/hadoop/etc/hadoop,/opt/hadoop/share/hadoop/common/*,/opt/hadoop/share/hadoop/common/lib/*,/opt/hadoop/share/hadoop/hdfs/*,/opt/hadoop/share/hadoop/hdfs/lib/*,/opt/hadoop/share/hadoop/mapreduce/*,/opt/hadoop/share/hadoop/mapreduce/lib/*,/opt/hadoop/share/hadoop/yarn/*,/opt/hadoop/share/hadoop/yarn/lib/*</value>
+    </property>
+
+    <property>
+        <name>yarn.nodemanager.env-whitelist</name>
+        <value>JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,HADOOP_MAPRED_HOME,HADOOP_YARN_HOME,YARN_CONF_DIR,CLASSPATH_PREPEND_DISTCACHE,PATH,LANG,TZ</value>
+    </property>
+</configuration>
+
+----- mapred-site.xml -----
+<configuration>
+    <property>
+        <name>mapreduce.framework.name</name>
+        <value>yarn</value>
+    </property>
+
+    <property>
+        <name>yarn.app.mapreduce.am.env</name>
+        <value>HADOOP_HOME=/opt/hadoop,HADOOP_MAPRED_HOME=/opt/hadoop,HADOOP_COMMON_HOME=/opt/hadoop,HADOOP_HDFS_HOME=/opt/hadoop,HADOOP_YARN_HOME=/opt/hadoop,HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop</value>
+    </property>
+
+    <property>
+        <name>mapreduce.map.env</name>
+        <value>HADOOP_HOME=/opt/hadoop,HADOOP_MAPRED_HOME=/opt/hadoop,HADOOP_COMMON_HOME=/opt/hadoop,HADOOP_HDFS_HOME=/opt/hadoop,HADOOP_YARN_HOME=/opt/hadoop,HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop</value>
+    </property>
+
+    <property>
+        <name>mapreduce.reduce.env</name>
+        <value>HADOOP_HOME=/opt/hadoop,HADOOP_MAPRED_HOME=/opt/hadoop,HADOOP_COMMON_HOME=/opt/hadoop,HADOOP_HDFS_HOME=/opt/hadoop,HADOOP_YARN_HOME=/opt/hadoop,HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop</value>
+    </property>
+
+    <property>
+        <name>mapreduce.application.classpath</name>
+        <value>/opt/hadoop/etc/hadoop,/opt/hadoop/share/hadoop/common/*,/opt/hadoop/share/hadoop/common/lib/*,/opt/hadoop/share/hadoop/hdfs/*,/opt/hadoop/share/hadoop/hdfs/lib/*,/opt/hadoop/share/hadoop/mapreduce/*,/opt/hadoop/share/hadoop/mapreduce/lib/*,/opt/hadoop/share/hadoop/yarn/*,/opt/hadoop/share/hadoop/yarn/lib/*</value>
+    </property>
+</configuration>
+
+----- workers -----
+100.125.9.37
+100.113.217.104
+100.117.20.61
+
+==================== IMPORTANT HADOOP CONFIG VALUES ====================
+fs.defaultFS:
+hdfs://100.116.75.54:9000
+
+dfs.replication:
+1
+
+dfs.blocksize:
+134217728
+
+yarn.resourcemanager.hostname:
+Usage: yarn [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    yarn [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--buildpaths                       attempt to add class files from build tree
+--config dir                       Hadoop config directory
+--daemon (start|status|stop)       operate on a daemon
+--debug                            turn on shell script debug mode
+--help                             usage information
+--hostnames list[,of,host,names]   hosts to use in worker mode
+--hosts filename                   list of hosts to use in worker mode
+--loglevel level                   set the log4j level for this command
+--workers                          turn on worker mode
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+daemonlog            get/set the log level for each daemon
+node                 prints node report(s)
+rmadmin              admin tools
+scmadmin             SharedCacheManager admin tools
+
+    Client Commands:
+
+app|application      prints application(s) report/kill application/manage long running application
+applicationattempt   prints applicationattempt(s) report
+classpath            prints the class path needed to get the hadoop jar and the required libraries
+cluster              prints cluster information
+container            prints container(s) report
+envvars              display computed Hadoop environment variables
+fs2cs                converts Fair Scheduler configuration to Capacity Scheduler (EXPERIMENTAL)
+jar <jar>            run a jar file
+logs                 dump container logs
+nodeattributes       node attributes cli client
+queue                prints queue information
+schedulerconf        Updates scheduler configuration
+timelinereader       run the timeline reader server
+top                  view cluster information
+version              print the version
+
+    Daemon Commands:
+
+nodemanager          run a nodemanager on each worker
+proxyserver          run the web app proxy server
+registrydns          run the registry DNS server
+resourcemanager      run the ResourceManager
+router               run the Router daemon
+sharedcachemanager   run the SharedCacheManager daemon
+timelineserver       run the timeline server
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+yarn.nodemanager.resource.memory-mb:
+Usage: yarn [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    yarn [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--buildpaths                       attempt to add class files from build tree
+--config dir                       Hadoop config directory
+--daemon (start|status|stop)       operate on a daemon
+--debug                            turn on shell script debug mode
+--help                             usage information
+--hostnames list[,of,host,names]   hosts to use in worker mode
+--hosts filename                   list of hosts to use in worker mode
+--loglevel level                   set the log4j level for this command
+--workers                          turn on worker mode
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+daemonlog            get/set the log level for each daemon
+node                 prints node report(s)
+rmadmin              admin tools
+scmadmin             SharedCacheManager admin tools
+
+    Client Commands:
+
+app|application      prints application(s) report/kill application/manage long running application
+applicationattempt   prints applicationattempt(s) report
+classpath            prints the class path needed to get the hadoop jar and the required libraries
+cluster              prints cluster information
+container            prints container(s) report
+envvars              display computed Hadoop environment variables
+fs2cs                converts Fair Scheduler configuration to Capacity Scheduler (EXPERIMENTAL)
+jar <jar>            run a jar file
+logs                 dump container logs
+nodeattributes       node attributes cli client
+queue                prints queue information
+schedulerconf        Updates scheduler configuration
+timelinereader       run the timeline reader server
+top                  view cluster information
+version              print the version
+
+    Daemon Commands:
+
+nodemanager          run a nodemanager on each worker
+proxyserver          run the web app proxy server
+registrydns          run the registry DNS server
+resourcemanager      run the ResourceManager
+router               run the Router daemon
+sharedcachemanager   run the SharedCacheManager daemon
+timelineserver       run the timeline server
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+yarn.nodemanager.resource.cpu-vcores:
+Usage: yarn [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    yarn [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--buildpaths                       attempt to add class files from build tree
+--config dir                       Hadoop config directory
+--daemon (start|status|stop)       operate on a daemon
+--debug                            turn on shell script debug mode
+--help                             usage information
+--hostnames list[,of,host,names]   hosts to use in worker mode
+--hosts filename                   list of hosts to use in worker mode
+--loglevel level                   set the log4j level for this command
+--workers                          turn on worker mode
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+daemonlog            get/set the log level for each daemon
+node                 prints node report(s)
+rmadmin              admin tools
+scmadmin             SharedCacheManager admin tools
+
+    Client Commands:
+
+app|application      prints application(s) report/kill application/manage long running application
+applicationattempt   prints applicationattempt(s) report
+classpath            prints the class path needed to get the hadoop jar and the required libraries
+cluster              prints cluster information
+container            prints container(s) report
+envvars              display computed Hadoop environment variables
+fs2cs                converts Fair Scheduler configuration to Capacity Scheduler (EXPERIMENTAL)
+jar <jar>            run a jar file
+logs                 dump container logs
+nodeattributes       node attributes cli client
+queue                prints queue information
+schedulerconf        Updates scheduler configuration
+timelinereader       run the timeline reader server
+top                  view cluster information
+version              print the version
+
+    Daemon Commands:
+
+nodemanager          run a nodemanager on each worker
+proxyserver          run the web app proxy server
+registrydns          run the registry DNS server
+resourcemanager      run the ResourceManager
+router               run the Router daemon
+sharedcachemanager   run the SharedCacheManager daemon
+timelineserver       run the timeline server
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+yarn.scheduler.minimum-allocation-mb:
+Usage: yarn [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    yarn [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--buildpaths                       attempt to add class files from build tree
+--config dir                       Hadoop config directory
+--daemon (start|status|stop)       operate on a daemon
+--debug                            turn on shell script debug mode
+--help                             usage information
+--hostnames list[,of,host,names]   hosts to use in worker mode
+--hosts filename                   list of hosts to use in worker mode
+--loglevel level                   set the log4j level for this command
+--workers                          turn on worker mode
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+daemonlog            get/set the log level for each daemon
+node                 prints node report(s)
+rmadmin              admin tools
+scmadmin             SharedCacheManager admin tools
+
+    Client Commands:
+
+app|application      prints application(s) report/kill application/manage long running application
+applicationattempt   prints applicationattempt(s) report
+classpath            prints the class path needed to get the hadoop jar and the required libraries
+cluster              prints cluster information
+container            prints container(s) report
+envvars              display computed Hadoop environment variables
+fs2cs                converts Fair Scheduler configuration to Capacity Scheduler (EXPERIMENTAL)
+jar <jar>            run a jar file
+logs                 dump container logs
+nodeattributes       node attributes cli client
+queue                prints queue information
+schedulerconf        Updates scheduler configuration
+timelinereader       run the timeline reader server
+top                  view cluster information
+version              print the version
+
+    Daemon Commands:
+
+nodemanager          run a nodemanager on each worker
+proxyserver          run the web app proxy server
+registrydns          run the registry DNS server
+resourcemanager      run the ResourceManager
+router               run the Router daemon
+sharedcachemanager   run the SharedCacheManager daemon
+timelineserver       run the timeline server
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+yarn.scheduler.maximum-allocation-mb:
+Usage: yarn [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    yarn [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--buildpaths                       attempt to add class files from build tree
+--config dir                       Hadoop config directory
+--daemon (start|status|stop)       operate on a daemon
+--debug                            turn on shell script debug mode
+--help                             usage information
+--hostnames list[,of,host,names]   hosts to use in worker mode
+--hosts filename                   list of hosts to use in worker mode
+--loglevel level                   set the log4j level for this command
+--workers                          turn on worker mode
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+daemonlog            get/set the log level for each daemon
+node                 prints node report(s)
+rmadmin              admin tools
+scmadmin             SharedCacheManager admin tools
+
+    Client Commands:
+
+app|application      prints application(s) report/kill application/manage long running application
+applicationattempt   prints applicationattempt(s) report
+classpath            prints the class path needed to get the hadoop jar and the required libraries
+cluster              prints cluster information
+container            prints container(s) report
+envvars              display computed Hadoop environment variables
+fs2cs                converts Fair Scheduler configuration to Capacity Scheduler (EXPERIMENTAL)
+jar <jar>            run a jar file
+logs                 dump container logs
+nodeattributes       node attributes cli client
+queue                prints queue information
+schedulerconf        Updates scheduler configuration
+timelinereader       run the timeline reader server
+top                  view cluster information
+version              print the version
+
+    Daemon Commands:
+
+nodemanager          run a nodemanager on each worker
+proxyserver          run the web app proxy server
+registrydns          run the registry DNS server
+resourcemanager      run the ResourceManager
+router               run the Router daemon
+sharedcachemanager   run the SharedCacheManager daemon
+timelineserver       run the timeline server
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+yarn.scheduler.maximum-allocation-vcores:
+Usage: yarn [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    yarn [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--buildpaths                       attempt to add class files from build tree
+--config dir                       Hadoop config directory
+--daemon (start|status|stop)       operate on a daemon
+--debug                            turn on shell script debug mode
+--help                             usage information
+--hostnames list[,of,host,names]   hosts to use in worker mode
+--hosts filename                   list of hosts to use in worker mode
+--loglevel level                   set the log4j level for this command
+--workers                          turn on worker mode
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+daemonlog            get/set the log level for each daemon
+node                 prints node report(s)
+rmadmin              admin tools
+scmadmin             SharedCacheManager admin tools
+
+    Client Commands:
+
+app|application      prints application(s) report/kill application/manage long running application
+applicationattempt   prints applicationattempt(s) report
+classpath            prints the class path needed to get the hadoop jar and the required libraries
+cluster              prints cluster information
+container            prints container(s) report
+envvars              display computed Hadoop environment variables
+fs2cs                converts Fair Scheduler configuration to Capacity Scheduler (EXPERIMENTAL)
+jar <jar>            run a jar file
+logs                 dump container logs
+nodeattributes       node attributes cli client
+queue                prints queue information
+schedulerconf        Updates scheduler configuration
+timelinereader       run the timeline reader server
+top                  view cluster information
+version              print the version
+
+    Daemon Commands:
+
+nodemanager          run a nodemanager on each worker
+proxyserver          run the web app proxy server
+registrydns          run the registry DNS server
+resourcemanager      run the ResourceManager
+router               run the Router daemon
+sharedcachemanager   run the SharedCacheManager daemon
+timelineserver       run the timeline server
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.framework.name:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.map.memory.mb:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.reduce.memory.mb:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.map.java.opts:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.reduce.java.opts:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.task.io.sort.mb:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.reduce.shuffle.parallelcopies:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.job.reduce.slowstart.completedmaps:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.map.output.compress:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+mapreduce.map.output.compress.codec:
+Usage: mapred [OPTIONS] SUBCOMMAND [SUBCOMMAND OPTIONS]
+ or    mapred [OPTIONS] CLASSNAME [CLASSNAME OPTIONS]
+  where CLASSNAME is a user-provided Java class
+
+  OPTIONS is none or any of:
+
+--config dir   Hadoop config directory
+--debug        turn on shell script debug mode
+--help         usage information
+
+  SUBCOMMAND is one of:
+
+
+    Admin Commands:
+
+frameworkuploader   mapreduce framework upload
+hsadmin             job history server admin interface
+
+    Client Commands:
+
+archive             create a Hadoop archive
+archive-logs        combine aggregated logs into hadoop archives
+classpath           prints the class path needed for running mapreduce subcommands
+distcp              copy file or directories recursively
+envvars             display computed Hadoop environment variables
+job                 manipulate MapReduce jobs
+minicluster         CLI MiniCluster
+pipes               run a Pipes job
+queue               get information regarding JobQueues
+sampler             sampler
+streaming           launch a mapreduce streaming job
+version             print the version
+
+    Daemon Commands:
+
+historyserver       run job history servers as a standalone daemon
+
+SUBCOMMAND may print help when invoked w/o parameters or with -h.
+
+==================== CLUSTER STATUS ====================
+
+----- jps master -----
+12002 NameNode
+28984 RunJar
+12298 SecondaryNameNode
+41818 Jps
+13066 ResourceManager
+
+----- HDFS report -----
+Configured Capacity: 744868859904 (693.71 GB)
+Present Capacity: 677500058261 (630.97 GB)
+DFS Remaining: 676146733195 (629.71 GB)
+DFS Used: 1353325066 (1.26 GB)
+DFS Used%: 0.20%
+Replicated Blocks:
+	Under replicated blocks: 4
+	Blocks with corrupt replicas: 0
+	Missing blocks: 0
+	Missing blocks (with replication factor 1): 0
+	Low redundancy blocks with highest priority to recover: 0
+	Pending deletion blocks: 0
+Erasure Coded Block Groups: 
+	Low redundancy block groups: 0
+	Block groups with corrupt internal blocks: 0
+	Missing block groups: 0
+	Low redundancy blocks with highest priority to recover: 0
+	Pending deletion blocks: 0
+
+-------------------------------------------------
+Live datanodes (3):
+
+Name: 100.113.217.104:9866 (worker2)
+Hostname: worker2
+Decommission Status : Normal
+Configured Capacity: 248289619968 (231.24 GB)
+DFS Used: 111749265 (106.57 MB)
+Non DFS Used: 9995130735 (9.31 GB)
+DFS Remaining: 225361625227 (209.88 GB)
+DFS Used%: 0.05%
+DFS Remaining%: 90.77%
+Configured Cache Capacity: 0 (0 B)
+Cache Used: 0 (0 B)
+Cache Remaining: 0 (0 B)
+Cache Used%: 100.00%
+Cache Remaining%: 0.00%
+Xceivers: 2
+Last contact: Mon Apr 27 08:12:29 UTC 2026
+Last Block Report: Mon Apr 27 06:27:24 UTC 2026
+Num of Blocks: 37
+
+
+Name: 100.117.20.61:9866 (worker3)
+Hostname: worker3
+Decommission Status : Normal
+Configured Capacity: 248289619968 (231.24 GB)
+DFS Used: 122331513 (116.66 MB)
+Non DFS Used: 9535528583 (8.88 GB)
+DFS Remaining: 225944829952 (210.43 GB)
+DFS Used%: 0.05%
+DFS Remaining%: 91.00%
+Configured Cache Capacity: 0 (0 B)
+Cache Used: 0 (0 B)
+Cache Remaining: 0 (0 B)
+Cache Used%: 100.00%
+Cache Remaining%: 0.00%
+Xceivers: 0
+Last contact: Mon Apr 27 08:17:38 UTC 2026
+Last Block Report: Mon Apr 27 06:27:32 UTC 2026
+Num of Blocks: 71
+
+
+Name: 100.125.9.37:9866 (worker1)
+Hostname: worker1
+Decommission Status : Normal
+Configured Capacity: 248289619968 (231.24 GB)
+DFS Used: 1119244288 (1.04 GB)
+Non DFS Used: 9643167744 (8.98 GB)
+DFS Remaining: 224840278016 (209.40 GB)
+DFS Used%: 0.45%
+DFS Remaining%: 90.56%
+Configured Cache Capacity: 0 (0 B)
+Cache Used: 0 (0 B)
+Cache Remaining: 0 (0 B)
+Cache Used%: 100.00%
+Cache Remaining%: 0.00%
+Xceivers: 13
+Last contact: Mon Apr 27 08:17:39 UTC 2026
+Last Block Report: Mon Apr 27 06:27:16 UTC 2026
+Num of Blocks: 88
+
+
+
+----- YARN node list -----
+Total Nodes:3
+         Node-Id	     Node-State	Node-Http-Address	Number-of-Running-Containers
+   worker3:44619	        RUNNING	     worker3:8042	                           8
+   worker2:44213	        RUNNING	     worker2:8042	                           7
+   worker1:38295	        RUNNING	     worker1:8042	                           7
+
+----- YARN node details -----
+Total Nodes:3
+         Node-Id	     Node-State	Node-Http-Address	Number-of-Running-Containers
+   worker3:44619	        RUNNING	     worker3:8042	                           8
+Detailed Node Information :
+	Configured Resources : <memory:8192, vCores:8>
+	Allocated Resources : <memory:8192, vCores:8>
+	Resource Utilization by Node : PMem:3768 MB, VMem:4300 MB, VCores:0.15
+	Resource Utilization by Containers : PMem:3378 MB, VMem:20368 MB, VCores:0.182
+	Node-Labels : 
+   worker2:44213	        RUNNING	     worker2:8042	                           7
+Detailed Node Information :
+	Configured Resources : <memory:8192, vCores:8>
+	Allocated Resources : <memory:8192, vCores:7>
+	Resource Utilization by Node : PMem:3612 MB, VMem:3894 MB, VCores:0.11404367
+	Resource Utilization by Containers : PMem:3107 MB, VMem:18221 MB, VCores:2.9650002
+	Node-Labels : 
+   worker1:38295	        RUNNING	     worker1:8042	                           7
+Detailed Node Information :
+	Configured Resources : <memory:8192, vCores:8>
+	Allocated Resources : <memory:8192, vCores:7>
+	Resource Utilization by Node : PMem:2142 MB, VMem:2436 MB, VCores:0.5494505
+	Resource Utilization by Containers : PMem:1502 MB, VMem:10170 MB, VCores:0.025
+	Node-Labels : 
+
+----- YARN running apps -----
+Total number of applications (application-types: [], states: [RUNNING] and tags: []):1
+                Application-Id	    Application-Name	    Application-Type	      User	     Queue	             State	       Final-State	       Progress	                       Tracking-URL
+application_1777271507842_0024	java-fact-trades-ver2	           MAPREDUCE	    hadoop	   default	           RUNNING	         UNDEFINED	         11.35%	               http://worker2:34087
+
+----- YARN finished apps latest -----
+application_1777271507842_0005	java-mart-top-coins-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker2:19888/jobhistory/job/job_1777271507842_0005
+application_1777271507842_0006	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker1:19888/jobhistory/job/job_1777271507842_0006
+application_1777271507842_0007	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0007
+application_1777271507842_0008	java-resample-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker1:19888/jobhistory/job/job_1777271507842_0008
+application_1777271507842_0009	java-fact-trades-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0009
+application_1777271507842_0010	java-ticker-24h-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0010
+application_1777271507842_0011	java-mart-top-coins-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker2:19888/jobhistory/job/job_1777271507842_0011
+application_1777271507842_0012	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0012
+application_1777271507842_0014	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0014
+application_1777271507842_0015	java-resample-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker2:19888/jobhistory/job/job_1777271507842_0015
+application_1777271507842_0017	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0017
+application_1777271507842_0018	java-resample-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0018
+application_1777271507842_0019	java-fact-trades-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0019
+application_1777271507842_0020	java-ticker-24h-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker2:19888/jobhistory/job/job_1777271507842_0020
+application_1777271507842_0021	java-mart-top-coins-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0021
+application_1777271507842_0022	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0022
+application_1777271507842_0023	java-resample-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0023
+application_1777271507842_0001	java-fact-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker1:19888/jobhistory/job/job_1777271507842_0001
+application_1777271507842_0002	java-resample-klines-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0002
+application_1777271507842_0003	java-fact-trades-ver2	           MAPREDUCE	    hadoop	   default	          FINISHED	         SUCCEEDED	           100%	http://worker3:19888/jobhistory/job/job_1777271507842_0003
+
+==================== HDFS DATA STATUS ====================
+
+----- HDFS root -----
+Found 2 items
+drwxr-xr-x   - hadoop supergroup          0 2026-04-27 08:01 /data
+drwxr-xr-x   - hadoop supergroup          0 2026-04-27 06:59 /tmp
+
+----- /data -----
+Found 3 items
+drwxr-xr-x   - hadoop supergroup          0 2026-04-27 08:10 /data/output_java
+drwxr-xr-x   - hadoop supergroup          0 2026-04-26 09:48 /data/raw
+drwxr-xr-x   - hadoop supergroup          0 2026-04-27 08:01 /data/staging
+
+----- /data/raw -----
+Found 2 items
+drwxr-xr-x   - hadoop supergroup          0 2026-04-26 10:39 /data/raw/1GB
+drwxr-xr-x   - hadoop supergroup          0 2026-04-26 09:48 /data/raw/test_upload
+
+----- /data/raw/1GB size -----
+1.0 G  1.0 G  /data/raw/1GB
+
+----- /data/raw/1GB replication summary -----
+     56 1
+
+==================== WORKER INFO ====================
+
+------------------------------------------------------------
+WORKER: 100.125.9.37
+------------------------------------------------------------
+ERROR: Cannot connect to 100.125.9.37
+
+------------------------------------------------------------
+WORKER: 100.113.217.104
+------------------------------------------------------------
+ERROR: Cannot connect to 100.113.217.104
+
+------------------------------------------------------------
+WORKER: 100.117.20.61
+------------------------------------------------------------
+Hostname:
+worker3
+
+User:
+hadoop
+
+IP address:
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enp0s3           UP             10.0.2.15/24 fd17:625c:f037:2:a00:27ff:fe42:b5ef/64 fe80::a00:27ff:fe42:b5ef/64 
+tailscale0       UNKNOWN        100.117.20.61/32 fd7a:115c:a1e0::cc3a:143d/128 fe80::d34a:529a:53b8:85cf/64 
+
+CPU cores:
+2
+
+CPU detail:
+CPU(s):                             2
+On-line CPU(s) list:                0,1
+Thread(s) per core:                 1
+Core(s) per socket:                 2
+Socket(s):                          1
+Model name:                         AMD Ryzen 7 4800H with Radeon Graphics
+CPU MHz:                            2894.588
+NUMA node0 CPU(s):                  0,1
+
+RAM:
+              total        used        free      shared  buff/cache   available
+Mem:          3.8Gi       3.6Gi       108Mi       0.0Ki       143Mi        60Mi
+Swap:          13Gi       578Mi        12Gi
+
+Disk:
+Filesystem      Size  Used Avail Use% Mounted on
+udev            1.9G     0  1.9G   0% /dev
+tmpfs           392M  1.1M  391M   1% /run
+/dev/sda2       232G  9.0G  211G   5% /
+tmpfs           2.0G     0  2.0G   0% /dev/shm
+tmpfs           5.0M     0  5.0M   0% /run/lock
+tmpfs           2.0G     0  2.0G   0% /sys/fs/cgroup
+/dev/loop1       50M   50M     0 100% /snap/snapd/26865
+/dev/loop0       62M   62M     0 100% /snap/core20/1328
+/dev/loop2       68M   68M     0 100% /snap/lxd/21835
+/dev/loop3       92M   92M     0 100% /snap/lxd/38688
+/dev/sda5       250G  1.8G  235G   1% /home
+/dev/sda3       275M  204M   50M  81% /boot
+/dev/loop4       64M   64M     0 100% /snap/core20/2769
+tmpfs           392M     0  392M   0% /run/user/1001
+
+Java:
+openjdk version "11.0.27" 2025-04-15
+OpenJDK Runtime Environment (build 11.0.27+6-post-Ubuntu-0ubuntu120.04)
+OpenJDK 64-Bit Server VM (build 11.0.27+6-post-Ubuntu-0ubuntu120.04, mixed mode, sharing)
+
+Hadoop path:
+
+JPS:
+34304 YarnChild
+34257 YarnChild
+9495 DataNode
+20216 NodeManager
+34424 YarnChild
+34361 YarnChild
+34459 YarnChild
+34509 YarnChild
+34173 YarnChild
+34206 YarnChild
+34750 Jps
+
+Hadoop directories:
+drwxr-xr-x  2 hadoop hadoop 4096 Apr 26 07:01 /data/hadoop/tmp
+drwx------  3 hadoop hadoop 4096 Apr 27 06:27 /data/hdfs/datanode
+drwxr-xr-x 11 hadoop hadoop 4096 Apr 26 05:40 /opt/hadoop
+drwxrwxr-x  3 hadoop hadoop 4096 Apr 27 06:31 /opt/hadoop/logs
+
+Hadoop config snapshot:
+--- core-site.xml ---
+<configuration>
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://100.116.75.54:9000</value>
+    </property>
+</configuration>
+--- hdfs-site.xml ---
+<configuration>
+    <property>
+        <name>dfs.replication</name>
+        <value>1</value>
+    </property>
+
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>file:///data/hdfs/namenode</value>
+    </property>
+
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>file:///data/hdfs/datanode</value>
+    </property>
+</configuration>
+--- yarn-site.xml ---
+<configuration>
+    <property>
+        <name>yarn.nodemanager.aux-services</name>
+        <value>mapreduce_shuffle</value>
+    </property>
+
+    <property>
+        <name>yarn.resourcemanager.hostname</name>
+        <value>100.116.75.54</value>
+    </property>
+
+    <property>
+        <name>yarn.application.classpath</name>
+        <value>/opt/hadoop/etc/hadoop,/opt/hadoop/share/hadoop/common/*,/opt/hadoop/share/hadoop/common/lib/*,/opt/hadoop/share/hadoop/hdfs/*,/opt/hadoop/share/hadoop/hdfs/lib/*,/opt/hadoop/share/hadoop/mapreduce/*,/opt/hadoop/share/hadoop/mapreduce/lib/*,/opt/hadoop/share/hadoop/yarn/*,/opt/hadoop/share/hadoop/yarn/lib/*</value>
+    </property>
+
+    <property>
+        <name>yarn.nodemanager.env-whitelist</name>
+        <value>JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,HADOOP_MAPRED_HOME,HADOOP_YARN_HOME,YARN_CONF_DIR,CLASSPATH_PREPEND_DISTCACHE,PATH,LANG,TZ</value>
+    </property>
+</configuration>
+--- mapred-site.xml ---
+<configuration>
+    <property>
+        <name>mapreduce.framework.name</name>
+        <value>yarn</value>
+    </property>
+
+    <property>
+        <name>yarn.app.mapreduce.am.env</name>
+        <value>HADOOP_HOME=/opt/hadoop,HADOOP_MAPRED_HOME=/opt/hadoop,HADOOP_COMMON_HOME=/opt/hadoop,HADOOP_HDFS_HOME=/opt/hadoop,HADOOP_YARN_HOME=/opt/hadoop,HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop</value>
+    </property>
+
+    <property>
+        <name>mapreduce.map.env</name>
+        <value>HADOOP_HOME=/opt/hadoop,HADOOP_MAPRED_HOME=/opt/hadoop,HADOOP_COMMON_HOME=/opt/hadoop,HADOOP_HDFS_HOME=/opt/hadoop,HADOOP_YARN_HOME=/opt/hadoop,HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop</value>
+    </property>
+
+    <property>
+        <name>mapreduce.reduce.env</name>
+        <value>HADOOP_HOME=/opt/hadoop,HADOOP_MAPRED_HOME=/opt/hadoop,HADOOP_COMMON_HOME=/opt/hadoop,HADOOP_HDFS_HOME=/opt/hadoop,HADOOP_YARN_HOME=/opt/hadoop,HADOOP_CONF_DIR=/opt/hadoop/etc/hadoop</value>
+    </property>
+
+    <property>
+        <name>mapreduce.application.classpath</name>
+        <value>/opt/hadoop/etc/hadoop,/opt/hadoop/share/hadoop/common/*,/opt/hadoop/share/hadoop/common/lib/*,/opt/hadoop/share/hadoop/hdfs/*,/opt/hadoop/share/hadoop/hdfs/lib/*,/opt/hadoop/share/hadoop/mapreduce/*,/opt/hadoop/share/hadoop/mapreduce/lib/*,/opt/hadoop/share/hadoop/yarn/*,/opt/hadoop/share/hadoop/yarn/lib/*</value>
+    </property>
+</configuration>
+
+==================== SUMMARY FOR SPARK GROUP ====================
+Master: master
+Workers:
+worker3 - 10.0.2.15 100.117.20.61 fd17:625c:f037:2:a00:27ff:fe42:b5ef fd7a:115c:a1e0::cc3a:143d 
+
+YARN resource summary:
+         Node-Id	     Node-State	Node-Http-Address	Number-of-Running-Containers
+	Configured Resources : <memory:8192, vCores:8>
+	Allocated Resources : <memory:8192, vCores:8>
+	Resource Utilization by Node : PMem:3757 MB, VMem:4372 MB, VCores:0.25896415
+	Resource Utilization by Containers : PMem:3301 MB, VMem:20368 MB, VCores:0.169
+	Configured Resources : <memory:8192, vCores:8>
+	Allocated Resources : <memory:8192, vCores:7>
+	Resource Utilization by Node : PMem:3612 MB, VMem:3894 MB, VCores:0.11404367
+	Resource Utilization by Containers : PMem:3107 MB, VMem:18221 MB, VCores:2.9650002
+	Configured Resources : <memory:8192, vCores:8>
+	Allocated Resources : <memory:8192, vCores:7>
+	Resource Utilization by Node : PMem:2144 MB, VMem:2438 MB, VCores:0.16650017
+	Resource Utilization by Containers : PMem:1502 MB, VMem:10170 MB, VCores:0.026
+
+============================================================
+END OF REPORT
+============================================================

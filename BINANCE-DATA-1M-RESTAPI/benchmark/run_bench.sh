@@ -6,7 +6,7 @@
 set -euo pipefail
 
 # -- Cấu hình MinIO ------------------------------------------------------------
-export MINIO_ENDPOINT="100.74.195.110:30900"
+export MINIO_ENDPOINT="192.168.137.10:30900"
 export MINIO_ACCESS_KEY="minioadmin"
 export MINIO_SECRET_KEY='Bigdata@MinIO2025'
 export MINIO_BUCKET="binance"

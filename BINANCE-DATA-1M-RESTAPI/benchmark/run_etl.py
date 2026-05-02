@@ -23,6 +23,7 @@ import datetime
 import json
 import os
 import re
+import socket
 import statistics
 import subprocess
 import sys
@@ -43,10 +44,11 @@ PG_TABLES = [
 
 ETL_RUNS_COLS = [
     "dataset", "run_number", "timestamp_iso",
-    "t2_sec", "launcher_sec", "status", "notes",
+    "t2_sec", "launcher_sec", "pg_write_sec", "ping_ms", "status", "notes",
 ]
 ETL_SUMMARY_COLS = [
     "dataset", "runs_ok", "avg_t2_sec", "min_t2_sec", "max_t2_sec", "std_t2_sec",
+    "avg_pg_write_sec",
 ]
 
 
@@ -68,7 +70,7 @@ def load_cfg(env_file=None):
         except ImportError:
             pass
     return {
-        "minio_endpoint":   os.environ.get("MINIO_ENDPOINT",   "100.74.195.110:30900"),
+        "minio_endpoint":   os.environ.get("MINIO_ENDPOINT",   "192.168.137.10:30900"),
         "minio_access_key": os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
         "minio_secret_key": os.environ.get("MINIO_SECRET_KEY", "minioadmin"),
         "minio_bucket":     os.environ.get("MINIO_BUCKET",     "binance"),
@@ -248,24 +250,18 @@ def patch_configmap(dataset, namespace, skip_pg=True):
 
 
 def delete_old_job(namespace):
-    # Xóa job (submitter pod)
-    subprocess.run(
+    for cmd in [
         ["kubectl", "delete", "job", "spark-etl-submitter",
          "-n", namespace, "--ignore-not-found"],
-        capture_output=True,
-    )
-    # Xóa driver pod còn sót từ lần submit trước (Spark không tự dọn)
-    subprocess.run(
         ["kubectl", "delete", "pods", "-n", namespace,
          "-l", "spark-role=driver", "--ignore-not-found"],
-        capture_output=True,
-    )
-    # Xóa executor pod còn sót
-    subprocess.run(
         ["kubectl", "delete", "pods", "-n", namespace,
          "-l", "spark-role=executor", "--ignore-not-found"],
-        capture_output=True,
-    )
+    ]:
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            print(f"  [WARN] kubectl delete timeout (30s), continuing ...")
     print(f"  [k8s] Old job + driver/executor pods deleted.")
     # Chờ tất cả Spark pods biến mất trước khi submit mới
     deadline = time.monotonic() + 90
@@ -440,6 +436,42 @@ def parse_launcher_time(log_path: str) -> float:
     return spark_time if spark_time else total_time
 
 
+def parse_pg_time(log_path: str) -> float:
+    """Return PostgreSQL write seconds from driver log, or 0.0 if not found."""
+    if not os.path.exists(log_path):
+        return 0.0
+    patterns = [
+        re.compile(r"Thời gian ghi PostgreSQL:\s*([\d.]+)s"),
+        re.compile(r"Thoi gian ghi PostgreSQL:\s*([\d.]+)s"),
+        re.compile(r"PG write time:\s*([\d.]+)s", re.I),
+    ]
+    with open(log_path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            for pat in patterns:
+                m = pat.search(line)
+                if m:
+                    return float(m.group(1))
+    return 0.0
+
+
+def measure_ping_ms(endpoint: str, samples: int = 5):
+    """TCP-connect RTT đến MinIO endpoint (1 RTT = SYN+SYN-ACK). Trả về avg ms hoặc None."""
+    host, _, port_str = endpoint.partition(":")
+    port = int(port_str) if port_str else 9000
+    times = []
+    for _ in range(samples):
+        try:
+            t0 = time.monotonic()
+            sock = socket.create_connection((host, port), timeout=2)
+            elapsed = (time.monotonic() - t0) * 1000
+            sock.close()
+            times.append(elapsed)
+        except Exception:
+            pass
+        time.sleep(0.05)
+    return statistics.mean(times) if times else None
+
+
 def check_log_success(log_path: str) -> tuple:
     if not os.path.exists(log_path):
         return False, "log not found"
@@ -466,7 +498,11 @@ def check_log_success(log_path: str) -> tuple:
 def append_etl_run(row: dict, results_dir):
     os.makedirs(results_dir, exist_ok=True)
     path = os.path.join(results_dir, "etl_runs.csv")
-    write_header = not os.path.exists(path)
+    write_header = True
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, "r", newline="") as f:
+            existing_header = f.readline().strip().split(",")
+        write_header = existing_header != ETL_RUNS_COLS
     with open(path, "a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=ETL_RUNS_COLS)
         if write_header:
@@ -487,25 +523,32 @@ def write_etl_summary(all_rows, results_dir):
         w = csv.DictWriter(f, fieldnames=ETL_SUMMARY_COLS)
         w.writeheader()
         for dataset, rows in sorted(groups.items(), key=lambda x: _size_sort_key(x[0])):
-            t2s = [float(r["t2_sec"]) for r in rows]
+            t2s = [float(r["t2_sec"]) for r in rows if float(r.get("t2_sec", 0)) > 0]
+            if not t2s:
+                continue
             avg = statistics.mean(t2s)
+            pg_times = [float(r["pg_write_sec"]) for r in rows if r.get("pg_write_sec")]
+            avg_pg = statistics.mean(pg_times) if pg_times else 0.0
             w.writerow({
-                "dataset":    dataset,
-                "runs_ok":    len(rows),
-                "avg_t2_sec": f"{avg:.2f}",
-                "min_t2_sec": f"{min(t2s):.2f}",
-                "max_t2_sec": f"{max(t2s):.2f}",
-                "std_t2_sec": f"{statistics.stdev(t2s):.2f}" if len(t2s) > 1 else "0.00",
+                "dataset":         dataset,
+                "runs_ok":         len(rows),
+                "avg_t2_sec":      f"{avg:.2f}",
+                "min_t2_sec":      f"{min(t2s):.2f}",
+                "max_t2_sec":      f"{max(t2s):.2f}",
+                "std_t2_sec":      f"{statistics.stdev(t2s):.2f}" if len(t2s) > 1 else "0.00",
+                "avg_pg_write_sec": f"{avg_pg:.2f}",
             })
 
     print(f"\n[summary] Da ghi {path}")
     print(f"\n{'-'*62}")
-    print(f"{'Dataset':<12} {'Runs':>4} {'AvgT2(s)':>10} {'Min':>8} {'Max':>8} {'Std':>8}")
+    print(f"{'Dataset':<12} {'Runs':>4} {'AvgT2(s)':>11} {'Min':>8} {'Max':>8} {'Std':>8}")
     print(f"{'-'*62}")
     for dataset, rows in sorted(groups.items(), key=lambda x: _size_sort_key(x[0])):
-        t2s = [float(r["t2_sec"]) for r in rows]
+        t2s = [float(r["t2_sec"]) for r in rows if float(r.get("t2_sec", 0)) > 0]
+        if not t2s:
+            continue
         avg = statistics.mean(t2s)
-        print(f"{dataset:<12} {len(rows):>4} {avg:>10.2f} {min(t2s):>8.2f} "
+        print(f"{dataset:<12} {len(rows):>4} {avg:>11.2f} {min(t2s):>8.2f} "
               f"{max(t2s):>8.2f} "
               f"{(statistics.stdev(t2s) if len(t2s) > 1 else 0):>8.2f}")
     print(f"{'-'*62}")
@@ -537,9 +580,10 @@ def print_cumulative_table(all_rows, runs):
             elif r["status"] != "ok":
                 cells.append(f"{'ERROR':<{col_w}}")
             else:
-                val = float(r["t2_sec"])
+                val = float(r["t2_sec"]) if float(r.get("t2_sec", 0)) > 0 else float(r["launcher_sec"])
+                label = f"{val:.1f}s"
                 t2s_ok.append(val)
-                cells.append(f"{val:.1f}s".ljust(col_w))
+                cells.append(label.ljust(col_w))
         cells.append(f"{statistics.mean(t2s_ok):.1f}s" if t2s_ok else "—")
         print("  " + "".join(cells))
 
@@ -674,10 +718,17 @@ def main():
             ckpt["current"] = {"dataset": dataset, "run_number": run_num}
             save_checkpoint(ckpt)
 
-            status = "error"
-            notes  = ""
-            t2     = 0.0
+            status       = "error"
+            notes        = ""
+            t2           = 0.0
+            pg_write_sec = 0.0
             log_path = os.path.join(log_dir, f"{dataset}_run{run_num}.log")
+
+            ping_ms = measure_ping_ms(cfg["minio_endpoint"])
+            if ping_ms is not None:
+                print(f"  [net] MinIO RTT: {ping_ms:.2f}ms  ({cfg['minio_endpoint']})")
+            else:
+                print(f"  [net] MinIO RTT: N/A (ping failed)")
 
             for attempt in range(args.run_retries + 1):
                 if attempt > 0:
@@ -697,8 +748,9 @@ def main():
                 stop_event = threading.Event()
                 log_thread = None
                 try:
-                    is_last_run = (dataset == datasets[-1] and run_num == args.runs)
-                    patch_configmap(dataset, ns, skip_pg=not is_last_run)
+                    is_pg_run = (run_num == args.runs)
+                    # Luôn SKIP_PG=true khi benchmark để T2 công bằng với run 1-4
+                    patch_configmap(dataset, ns, skip_pg=True)
                     delete_old_job(ns)
                     apply_job(args.job_yaml, ns)
                     t_start = time.monotonic()
@@ -752,9 +804,48 @@ def main():
 
                     if job_st == "succeeded":
                         launcher_sec = parse_launcher_time(log_path)
-                        print(f"\n  -> T2 = {t2:.2f}s  launcher = {launcher_sec:.1f}s  [succeeded]")
+                        print(f"\n  -> T2={t2:.2f}s  launcher={launcher_sec:.1f}s  [succeeded]")
                         status = "ok"
                         notes  = ""
+
+                        # Run 5: chạy thêm 1 job PG write riêng, không tính T2
+                        if is_pg_run:
+                            print(f"\n  [pg-write] Run PG write rieng (khong tinh vao T2) ...")
+                            pg_log_path = os.path.join(log_dir, f"{dataset}_run{run_num}_pg.log")
+                            try:
+                                truncate_postgres(cfg)
+                                patch_configmap(dataset, ns, skip_pg=False)
+                                delete_old_job(ns)
+                                apply_job(args.job_yaml, ns)
+
+                                pg_stop_event = threading.Event()
+                                pg_log_thread = None
+                                try:
+                                    wait_for_submitter_pod(ns, timeout=args.pod_timeout)
+                                    pg_driver_pod = wait_for_driver_pod(ns, timeout=300)
+                                    pg_log_thread = threading.Thread(
+                                        target=_stream_logs_bg,
+                                        args=(pg_driver_pod, ns, pg_log_path, pg_stop_event),
+                                        daemon=True,
+                                    )
+                                    pg_log_thread.start()
+                                except Exception as e_pod:
+                                    print(f"  [pg-write] WARNING pod: {e_pod}")
+
+                                pg_job_st = _poll_job_status(ns, timeout=args.job_timeout * 2)
+                                pg_stop_event.set()
+                                if pg_log_thread:
+                                    pg_log_thread.join(timeout=10)
+
+                                pg_write_sec = parse_pg_time(pg_log_path)
+                                if pg_job_st == "succeeded":
+                                    print(f"  [pg-write] Hoan tat — T_PG_WRITE={pg_write_sec:.1f}s  data da ghi vao PostgreSQL")
+                                else:
+                                    print(f"  [pg-write] WARNING: job {pg_job_st}")
+                            except Exception as e:
+                                print(f"  [pg-write] WARNING: {e}")
+                            finally:
+                                patch_configmap(dataset, ns, skip_pg=True)
                         break
                     else:
                         print(f"\n  -> {job_st.upper()}  T2={t2:.2f}s")
@@ -776,6 +867,8 @@ def main():
                 "timestamp_iso": ts,
                 "t2_sec":        f"{t2:.2f}",
                 "launcher_sec":  f"{launcher_sec:.2f}",
+                "pg_write_sec":  f"{pg_write_sec:.2f}" if pg_write_sec else "",
+                "ping_ms":       f"{ping_ms:.2f}" if ping_ms is not None else "",
                 "status":        status,
                 "notes":         notes,
             }

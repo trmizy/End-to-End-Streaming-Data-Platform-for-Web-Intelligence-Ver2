@@ -20,3 +20,4 @@ data:
   DATA_BASE_PATH: "s3a://binance"
   MINIO_PREFIX_CSV_RAW: "DATA_SPLIT/100MB/"
   SPARK_APP_NAME: "CryptoDW-Spark-ETL-v1.5.0-csv-bench"
+  ETL_SKIP_PG_WRITE: "false"

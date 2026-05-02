@@ -14,8 +14,8 @@ spec:
       restartPolicy: Never
       containers:
       - name: submitter
-        image: huytrongbeou1310/bigdata_spark_postgresql:v1.5.0-skip-pg
-        imagePullPolicy: Always
+        image: huytrongbeou1310/bigdata_spark_postgresql:v1.6.5-bench-fix
+        imagePullPolicy: IfNotPresent
         # Command: Gọi spark-submit trực tiếp với cấu hình Cluster Mode
         command: ["/opt/spark/bin/spark-submit"]
         args:
@@ -28,9 +28,9 @@ spec:
           - "--conf"
           - "spark.kubernetes.namespace=spark-etl"
           - "--conf"
-          - "spark.kubernetes.container.image=huytrongbeou1310/bigdata_spark_postgresql:v1.5.0-skip-pg"
+          - "spark.kubernetes.container.image=huytrongbeou1310/bigdata_spark_postgresql:v1.6.5-bench-fix"
           - "--conf"
-          - "spark.kubernetes.container.imagePullPolicy=Always"
+          - "spark.kubernetes.container.imagePullPolicy=IfNotPresent"
           - "--conf"
           - "spark.kubernetes.authenticate.driver.serviceAccountName=spark-job-sa"
           # Inject Env Vars cho Driver & Executors từ ConfigMap/Secret

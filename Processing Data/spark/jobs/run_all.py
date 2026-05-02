@@ -109,10 +109,14 @@ def main():
     print("=" * 60)
 
     print("\n>>> [1/6] dim_symbols — BẮT ĐẦU")
-    etl_dim_symbols.run(spark, jdbc_url, jdbc_props, data_base_path)
+    sym_map_cache = etl_dim_symbols.run(spark, jdbc_url, jdbc_props, data_base_path)
+
+    # SKIP_PG=true: truyền sym_map in-memory để stages sau bỏ qua PG read (PG đang trống)
+    # SKIP_PG=false: truyền None → stages tự đọc real IDs từ PG sau khi dim_symbols đã ghi
+    sym_map_pass = sym_map_cache if SKIP_PG_WRITE else None
 
     print("\n>>> [2/6] fact_klines (1m) — BẮT ĐẦU")
-    df_1m = etl_klines.run(spark, jdbc_url, jdbc_props, data_base_path)
+    df_1m = etl_klines.run(spark, jdbc_url, jdbc_props, data_base_path, sym_map=sym_map_pass)
 
     print("\n>>> [3/6] fact_klines resample (5m/15m/30m/1h/4h/1d) — BẮT ĐẦU")
     etl_klines_resample.run(spark, jdbc_url, jdbc_props, df_1m=df_1m)
@@ -120,10 +124,10 @@ def main():
         df_1m.unpersist()
 
     print("\n>>> [4/6] mart_trade_metrics (money flow + whale signals) — BẮT ĐẦU")
-    etl_trades.run(spark, jdbc_url, jdbc_props, data_base_path)
+    etl_trades.run(spark, jdbc_url, jdbc_props, data_base_path, sym_map=sym_map_pass)
 
     print("\n>>> [5/6] fact_ticker_24h_snapshots — BẮT ĐẦU")
-    etl_ticker_24h.run(spark, jdbc_url, jdbc_props, data_base_path)
+    etl_ticker_24h.run(spark, jdbc_url, jdbc_props, data_base_path, sym_map=sym_map_pass)
 
     print("\n>>> [6/6] analysis_top_coins (top 10 dài hạn, timeframe=1d) — BẮT ĐẦU")
     if SKIP_PG_WRITE:

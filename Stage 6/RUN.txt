@@ -1,5 +1,0 @@
-backend
-docker compose up -d backend
-frontend
-npm i
-npm run dev

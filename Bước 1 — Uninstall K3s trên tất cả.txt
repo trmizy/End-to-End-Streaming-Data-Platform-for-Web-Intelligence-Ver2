@@ -1,0 +1,37 @@
+Bước 1 — Uninstall K3s trên tất cả 4 VM clone
+
+# Trên control1 clone:
+sudo bash 00-uninstall.sh control
+
+# Trên worker1, worker2, worker3 clone:
+sudo bash 00-uninstall.sh worker
+Bước 2 — Cài control1 trước
+
+# Trên control1:
+sudo bash 01-setup-control.sh
+Chờ thấy ✓ Node control1 đã Ready. mới sang bước tiếp.
+
+Bước 3 — Cài 3 workers (có thể chạy song song)
+
+# Trên worker1:
+sudo bash 02-setup-worker.sh worker1
+
+# Trên worker2:
+sudo bash 02-setup-worker.sh worker2
+
+# Trên worker3:
+sudo bash 02-setup-worker.sh worker3
+Bước 4 — Label nodes (trên control1)
+
+sudo bash 03-label-nodes.sh
+Kiểm tra cuối
+
+kubectl get nodes -o wide
+# INTERNAL-IP phải là 192.168.137.x — không còn 100.x.x.x
+Copy scripts lên VM (chạy từ Windows, thay port SCP phù hợp):
+
+
+scp infra/bridge-net/*.sh osboxes@192.168.137.10:~/
+scp infra/bridge-net/*.sh osboxes@192.168.137.11:~/
+scp infra/bridge-net/*.sh osboxes@192.168.137.12:~/
+scp infra/bridge-net/*.sh osboxes@192.168.137.13:~/

@@ -16,23 +16,34 @@ scp -P 2222 "d:/HK2_2025-2026/DLL/Project/BINANCE-DATA-1M-RESTAPI/benchmark/run_
 Cài:
 pip3 install boto3 psycopg2-binary
 
+Upload MinIO:
+$env:MINIO_ENDPOINT = "192.168.137.10:30900"
+$env:MINIO_ACCESS_KEY = "minioadmin"
+$env:MINIO_SECRET_KEY = "Bigdata@MinIO2025"
+$env:MINIO_BUCKET = "binance"
+python benchmark\bench_upload.py --data-root "d:\HK2_2025-2026\DLL\Project\DATA_SPLIT" --datasets 100MB --runs 1 --workers 4
+
+
+
 kubectl delete pods -n spark-etl -l spark-role=driver --ignore-not-found
 kubectl delete pods -n spark-etl -l spark-role=executor --ignore-not-found
 kubectl delete job spark-etl-submitter -n spark-etl --ignore-not-found
 
-MINIO_ENDPOINT="100.74.195.110:30900" \
-MINIO_ACCESS_KEY="minioadmin" \
-MINIO_SECRET_KEY="Bigdata@MinIO2025" \
-MINIO_BUCKET="binance" \
-PG_HOST="localhost" \
-PG_PORT="30432" \
-PG_DBNAME="crypto_dw" \
-PG_USER="dwuser" \
-PG_PASSWORD="dwpassword" \
-python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5
+MINIO_ENDPOINT="192.168.137.10:30900" \
+> MINIO_ACCESS_KEY="minioadmin" \
+> MINIO_SECRET_KEY="Bigdata@MinIO2025" \
+> MINIO_BUCKET="binance" \
+> PG_HOST="192.168.137.10" \
+> PG_PORT="30432" \
+> PG_DBNAME="crypto_dw" \
+> PG_USER="dwuser" \
+> PG_PASSWORD="dwpassword" \
+> sudo python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5 --datasets 250MB
 
 Nếu set up xong chỉ cần chạy lệnh này:
 python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5
+
+python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5 --datasets 100MB 250MB 500MB 1GB 2GB 4GB
 
 Script sẽ tự detect datasets từ MinIO và hiện menu:
 
@@ -84,3 +95,17 @@ SELECT MAX(computed_at) FROM mart_top_coins;
 SELECT * FROM fact_klines ORDER BY open_time DESC LIMIT 5;
 SELECT * FROM fact_ticker_24h_snapshots ORDER BY snapshot_time DESC LIMIT 5;
 SELECT * FROM mart_top_coins ORDER BY computed_at DESC, rank ASC LIMIT 20;
+
+
+$env:MINIO_ENDPOINT = "192.168.137.10:30900"
+$env:MINIO_ACCESS_KEY = "minioadmin"
+$env:MINIO_SECRET_KEY = "Bigdata@MinIO2025"
+$env:MINIO_BUCKET = "binance"
+
+python BINANCE-DATA-1M-RESTAPI\benchmark\bench_upload.py `
+  --data-root "d:\HK2_2025-2026\DLL\Project\DATA_SPLIT" `
+  --datasets 500MB 1GB 2GB 4GB `
+  --runs 5 `
+  --workers 4 `
+  --results-dir "BINANCE-DATA-1M-RESTAPI\benchmark\results" `
+  --clean

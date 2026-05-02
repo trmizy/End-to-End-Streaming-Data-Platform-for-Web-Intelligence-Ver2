@@ -24,7 +24,7 @@ from silver_schema import coerce_numeric_fields_to_string
 load_dotenv()
 
 BROKERS    = os.getenv("REDPANDA_BROKERS", "localhost:19092")
-MINIO_URL  = f"http://{os.getenv('MINIO_ENDPOINT', '100.74.195.110:30900')}"
+MINIO_URL  = f"http://{os.getenv('MINIO_ENDPOINT', '192.168.137.10:30900')}"
 ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
 SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "minioadmin")
 BUCKET     = os.getenv("MINIO_BUCKET", "binance")

@@ -13,17 +13,18 @@ from etl_utils import execute_sql, load_symbol_map, load_csv_df, CSV_SCHEMA_TICK
 import config
 
 
-def run(spark, jdbc_url, jdbc_props, data_base_path):
+def run(spark, jdbc_url, jdbc_props, data_base_path, sym_map=None):
     _start = time.time()
 
     print(f"\n{'='*70}")
     print(f"[ticker_24h] BAT DAU BULK LOAD (v1.5.0-csv-bench)")
     print(f"{'='*70}")
 
-    # Bước 1/6: Load symbol map
+    # Bước 1/6: Load symbol map (từ in-memory cache nếu có, ngược lại đọc từ Postgres)
     _t = time.time()
     print(f"[ticker_24h] Buoc 1/6: Load symbol map tu Postgres ...")
-    sym_map = load_symbol_map(spark, jdbc_url, jdbc_props)
+    if sym_map is None:
+        sym_map = load_symbol_map(spark, jdbc_url, jdbc_props)
     print(f"[ticker_24h]   -> {len(sym_map)} symbols ({time.time()-_t:.1f}s)")
 
     ticker_glob = (f"{data_base_path.rstrip('/')}"

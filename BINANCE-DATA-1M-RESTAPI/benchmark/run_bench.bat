@@ -2,7 +2,7 @@
 setlocal
 
 REM ── Cấu hình ──────────────────────────────────────────────────
-set MINIO_ENDPOINT=100.74.195.110:30900
+set MINIO_ENDPOINT=192.168.137.10:30900
 set MINIO_ACCESS_KEY=minioadmin
 set MINIO_SECRET_KEY=Bigdata@MinIO2025
 set MINIO_BUCKET=binance

@@ -1,0 +1,21 @@
+MINIO_ENDPOINT="192.168.137.10:30900" \
+MINIO_ACCESS_KEY="minioadmin" \
+MINIO_SECRET_KEY="Bigdata@MinIO2025" \
+MINIO_BUCKET="binance" \
+PG_HOST="192.168.137.10" \
+PG_PORT="30432" \
+PG_DBNAME="crypto_dw" \
+PG_USER="dwuser" \
+PG_PASSWORD="dwpassword" \
+python3 ~/run_etl.py --job-yaml ~/k8s/job.yaml --runs 5 --datasets 250MB 500MB 1GB 2GB 4GB
+
+
+
+$env:MINIO_ENDPOINT = "192.168.137.10:30900"
+$env:MINIO_ACCESS_KEY = "minioadmin"
+$env:MINIO_SECRET_KEY = "Bigdata@MinIO2025"
+$env:MINIO_BUCKET = "binance"
+python benchmark\bench_upload.py --data-root "d:\HK2_2025-2026\DLL\Project\DATA_SPLIT" --datasets 100MB 250MB 500MB 1GB 2GB 4GB --runs 5 --workers 4
+
+
+Invoke-WebRequest http://192.168.137.10:8888/etl_runs.csv -OutFile "D:\HK2_2025-2026\DLL\Project\benchmark\result_etl\etl_runs.csv"

@@ -12,17 +12,18 @@ from pyspark.sql.types import StructType, StructField, StringType, LongType
 from etl_utils import execute_sql, load_symbol_map, load_csv_df, CSV_SCHEMA_KLINES
 
 
-def run(spark, jdbc_url, jdbc_props, data_base_path):
+def run(spark, jdbc_url, jdbc_props, data_base_path, sym_map=None):
     import config
     _start = time.time()
     interval = "1m"
 
-    # Bước 1/6: Load symbol map từ Postgres
+    # Bước 1/6: Load symbol map (từ in-memory cache nếu có, ngược lại đọc từ Postgres)
     _t = time.time()
     print(f"\n{'='*70}")
     print(f"[klines] BAT DAU BULK LOAD (v1.5.0-csv-bench)")
     print(f"[klines] Buoc 1/6: Load symbol map tu Postgres ...")
-    sym_map = load_symbol_map(spark, jdbc_url, jdbc_props)
+    if sym_map is None:
+        sym_map = load_symbol_map(spark, jdbc_url, jdbc_props)
     print(f"[klines]   -> {len(sym_map)} symbols ({time.time()-_t:.1f}s)")
 
     klines_glob = (f"{data_base_path.rstrip('/')}"
