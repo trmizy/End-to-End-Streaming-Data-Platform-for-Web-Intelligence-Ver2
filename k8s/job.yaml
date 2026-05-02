@@ -159,3 +159,5 @@ spec:
           limits:
             cpu: "500m"
             memory: "1Gi"
+
+#mode gì, phân bổ resource giữa các node như thế nào

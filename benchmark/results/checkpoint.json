@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "created_at": "2026-04-27T19:03:28.783739+00:00",
+  "data_root": "D:/HK2_2025-2026/DLL/Project/DATA_SPLIT",
+  "runs_total": 5,
+  "datasets_selected": [
+    "2GB",
+    "4GB"
+  ],
+  "completed_runs": {
+    "2GB": [
+      {
+        "dataset": "2GB",
+        "run_number": 1,
+        "timestamp_iso": "2026-04-27T19:03:28.784673+00:00",
+        "files": 0,
+        "bytes_total": 0,
+        "t1_sec": "0.000",
+        "throughput_mb_s": "0",
+        "status": "error",
+        "notes": "Failed to upload D:/HK2_2025-2026/DLL/Project/DATA_SPLIT\\2GB\\klines_1m_20260418T122059Z.csv to binance/DATA_SPLIT/2GB/klines_1m_20260418T122059Z.csv: An error occurred (SlowDownWrite) when calling the CreateMultipartUpload operation (reached max retries: 10): Resource requested is unwritable, please reduce your request rate"
+      },
+      {
+        "dataset": "2GB",
+        "run_number": 2,
+        "timestamp_iso": "2026-04-27T20:54:38.001364+00:00",
+        "files": 0,
+        "bytes_total": 0,
+        "t1_sec": "0.000",
+        "throughput_mb_s": "0",
+        "status": "error",
+        "notes": "Failed to upload D:/HK2_2025-2026/DLL/Project/DATA_SPLIT\\2GB\\trades_ALGOUSDT_7d.csv to binance/DATA_SPLIT/2GB/trades_ALGOUSDT_7d.csv: An error occurred (SlowDownWrite) when calling the PutObject operation (reached max retries: 10): Resource requested is unwritable, please reduce your request rate"
+      },
+      {
+        "dataset": "2GB",
+        "run_number": 3,
+        "timestamp_iso": "2026-04-27T22:31:49.170355+00:00",
+        "files": 0,
+        "bytes_total": 0,
+        "t1_sec": "0.000",
+        "throughput_mb_s": "0",
+        "status": "error",
+        "notes": "Failed to upload D:/HK2_2025-2026/DLL/Project/DATA_SPLIT\\2GB\\klines_1m_20260418T122059Z.csv to binance/DATA_SPLIT/2GB/klines_1m_20260418T122059Z.csv: An error occurred (SlowDownWrite) when calling the CreateMultipartUpload operation (reached max retries: 10): Resource requested is unwritable, please reduce your request rate"
+      },
+      {
+        "dataset": "2GB",
+        "run_number": 4,
+        "timestamp_iso": "2026-04-28T00:17:35.285187+00:00",
+        "files": 0,
+        "bytes_total": 0,
+        "t1_sec": "0.000",
+        "throughput_mb_s": "0",
+        "status": "error",
+        "notes": "Failed to upload D:/HK2_2025-2026/DLL/Project/DATA_SPLIT\\2GB\\klines_1m_20260418T122059Z.csv to binance/DATA_SPLIT/2GB/klines_1m_20260418T122059Z.csv: An error occurred (SlowDownWrite) when calling the CreateMultipartUpload operation (reached max retries: 10): Resource requested is unwritable, please reduce your request rate"
+      }
+    ],
+    "4GB": []
+  },
+  "current": {
+    "dataset": "2GB",
+    "run_number": 5
+  }
+}
