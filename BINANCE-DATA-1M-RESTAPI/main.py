@@ -7,7 +7,6 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 import config
-from redpanda_storage import RedpandaStorage
 from rest_collector import RestCollector
 from ws_collector import WebSocketCollector
 import s3_utils
