@@ -2,7 +2,7 @@
 
 ## Tổng quan
 
-**CryptoDW** là hệ thống **Data Warehouse** quy mô lớn, thu thập và phân tích dữ liệu thị trường tiền điện tử từ sàn Binance cho **100 cặp giao dịch USDT có thanh khoản cao nhất**. Hệ thống xây dựng theo kiến trúc **Medallion** (Bronze → Silver → Gold), kết hợp xử lý batch và streaming, triển khai trên cụm **Kubernetes K3s** gồm 1 control plane và 3 worker node.
+**CryptoDW** là hệ thống **Data Warehouse** được thiết kế để thu thập và phân tích dữ liệu thị trường tiền điện tử từ sàn Binance cho **100 cặp giao dịch USDT có thanh khoản cao nhất**. Hệ thống tập trung vào tối ưu hóa hiệu năng xử lý dữ liệu lớn (Big Data Benchmarking), triển khai trên cụm **Kubernetes K3s** gồm 1 control plane và 3 worker node. Phiên bản hiện tại (`v1.5.0-csv-bench`) được tối ưu để xử lý batch trực tiếp từ CSV nhằm so sánh hiệu năng giữa Spark và Hadoop.
 
 ---
 
@@ -11,15 +11,14 @@
 | Thành phần | Công nghệ | Vai trò |
 |---|---|---|
 | **Ingestion** | Python asyncio + aiohttp + websockets | Thu thập dữ liệu từ Binance REST API và WebSocket |
-| **Message Broker** | Redpanda (Kafka-compatible) | Hàng đợi trung gian giữa Producer và Consumer |
-| **Data Lake** | MinIO — S3-compatible (3 pods) | Lưu trữ Bronze (NDJSON) và Silver (Parquet) |
-| **Compute Engine** | Apache Spark 3.5.4 | ETL batch 6 stage trên Kubernetes |
+| **Message Broker** | Redpanda (Kafka-compatible) | Hàng đợi trung gian (dùng cho luồng Streaming) |
+| **Data Lake** | MinIO — S3-compatible (3 pods) | Lưu trữ dữ liệu CSV thô (DATA_SPLIT) |
+| **Compute Engine** | Apache Spark 3.5.4 | ETL batch xử lý CSV trực tiếp trên Kubernetes |
 | **Data Warehouse** | PostgreSQL 16 | Gold layer — dữ liệu sẵn sàng cho phân tích |
 | **Orchestration** | Kubernetes K3s | Quản lý Spark Driver/Executor pods |
 | **Backend API** | Node.js + Express + Prisma | REST API phục vụ dữ liệu từ PostgreSQL |
-| **Frontend** | React 19 + Vite + TailwindCSS | Dashboard trực quan hóa thời gian thực |
-| **Charting** | Lightweight-Charts (TradingView) | Biểu đồ nến canvas, xử lý 100k+ candles |
-| **Serialization** | PyArrow + Snappy | Ghi Parquet nén hiệu quả tại tầng Silver |
+| **Frontend** | React 19 + Vite + TailwindCSS | Dashboard trực quan hóa dữ liệu |
+| **Benchmarking** | Spark vs Hadoop MapReduce | So sánh hiệu năng xử lý trên cùng tập dữ liệu |
 
 ---
 
@@ -33,106 +32,37 @@
 
 ### Giai đoạn 1 — Thu thập dữ liệu (Ingestion)
 
-**Producer (`main.py`)** thực hiện 2 pha:
-
-**Bootstrap Phase** — Backfill lịch sử qua Binance REST API:
-- **90 ngày nến 1m** (129,600 nến/symbol × 100 symbol)
-- **7 ngày aggTrades** (giao dịch chi tiết cho whale detection)
-- **Ticker 24h** hiện tại (1 request duy nhất, weight 40)
-- Rate limit tự động: 1,200 weight/phút — có exponential backoff khi nhận 429/5xx
-=> Lưu về hết dưới dạng csv.
----
-
-### Giai đoạn 2 — Data Lake (MinIO — Medallion Architecture)
-
-#### Bronze Layer (Immutable Raw)
-- **Định dạng**: NDJSON (Newline Delimited JSON)
-- **Mục đích**: Audit trail + replay source khi cần tái xử lý
-- **Schema-less**: mỗi dòng là JSON gốc từ Binance API
-
-#### Silver Layer (Normalized)
-- **Định dạng**: Apache Parquet + Snappy compression
-- **Schema chuẩn hóa**: Toàn bộ trường số OHLCV ép về **STRING** trước khi ghi Parquet — tránh schema drift giữa REST (string) và WebSocket (float)
-- **Partition strategy**:
-  - Klines: `silver/klines/interval={1m}/date={YYYY-MM-DD}/symbol={SYMBOL}/hour={HH}/`
-  - Ticker: `silver/ticker/date={YYYY-MM-DD}/symbol={SYMBOL}/hour={HH}/`
-  - Trades: `silver/trades/date={YYYY-MM-DD}/symbol={SYMBOL}/hour={HH}/`
-- **Partition Pruning**: Spark chỉ scan đúng folder ngày/giờ cần thiết — bỏ qua phần còn lại
+Dữ liệu được thu thập từ Binance qua 2 phương thức:
+- **Batch (Backfill)**: Dùng REST API tải dữ liệu lịch sử (Klines 1m, AggTrades) và lưu trực tiếp dưới dạng **CSV** vào MinIO (`DATA_SPLIT/`).
+- **Real-time**: Dùng WebSocket để bắt các biến động thị trường tức thời.
 
 ---
 
-### Giai đoạn 3 — ETL Pipeline (Spark on Kubernetes)
+### Giai đoạn 2 — Data Storage (MinIO)
 
-Khi Kubernetes Job khởi chạy, `launcher.py` thực hiện **Preflight Audit** (3 S3 LIST calls kiểm tra `silver/klines/`, `silver/trades/`, `silver/ticker/` có dữ liệu), sau đó gọi `run_all.py` điều phối 6 stage tuần tự:
+Dữ liệu thô được lưu trữ tập trung tại MinIO để phục vụ việc tính toán song song:
+- **Định dạng**: CSV (Comma Separated Values).
+- **Phân vùng (Splitting)**: Dữ liệu được chia thành các tập nhỏ (`100MB`, `500MB`, `1GB`, `2GB`) để thực hiện Benchmarking hiệu năng giữa các công nghệ xử lý.
 
-```
-launcher.py
-    └── Preflight Audit (3 S3 calls)
-         └── run_all.py
-              ├── Stage 1: etl_dim_symbols.py
-              ├── Stage 2: etl_klines.py         (trả về df_1m cached)
-              ├── Stage 3: etl_klines_resample.py (nhận df_1m, tái sử dụng)
-              ├── Stage 4: etl_trades.py
-              ├── Stage 5: etl_ticker_24h.py
-              └── Stage 6: analysis_top_coins.py
-```
+---
 
-#### Stage 1 — dim_symbols
-- Quét cấu trúc thư mục Silver bằng Hadoop `globStatus` để lấy danh sách symbol
-- Tách `base_asset` / `quote_asset` từ symbol code (vd: `BTCUSDT` → `BTC` + `USDT`)
-- UPSERT vào `dim_symbols` — cấp `symbol_id` khóa chính dùng cho mọi fact table
+### Giai đoạn 3 — ETL Pipeline (Spark & Hadoop Benchmarking)
 
-#### Stage 2 — fact_klines (1m)
-- Đọc bulk toàn bộ `silver/klines/interval=1m/**/*.parquet`
-- Trích `symbol` từ đường dẫn file bằng regex + **Broadcast Join** với `dim_symbols`
-- Cast OHLCV STRING → `Decimal(30,12)`, timestamp millisecond → `Timestamp`
-- Dedup theo `(symbol_id, interval_code, open_time)`, UPSERT vào PostgreSQL
-- **Cache `df_1m`** để Stage 3 tái dùng — không đọc lại từ DB
+Hệ thống hỗ trợ cả hai công nghệ xử lý dữ liệu lớn để so sánh hiệu năng:
 
-#### Stage 3 — Resample (5m → 1d)
-- Nhận `df_1m` cached từ Stage 2
-- Dùng Spark `window()` gộp nến 1m thành 6 khung thời gian: **5m, 15m, 30m, 1h, 4h, 1d**
-- Bảo toàn tính toàn vẹn nến:
-  - `open` = giá nến **đầu tiên** trong window (`min_by` theo `open_time`)
-  - `close` = giá nến **cuối cùng** trong window (`max_by` theo `open_time`)
-  - `high` = `MAX(high)` — đỉnh tuyệt đối
-  - `low` = `MIN(low)` — đáy tuyệt đối
-  - `volume` = `SUM(volume)`
+#### Spark on Kubernetes
+Sử dụng Spark Job chạy trên K8s với 6 Stage chính:
+1.  **etl_dim_symbols.py**: Khởi tạo danh mục các cặp giao dịch.
+2.  **etl_klines.py**: Đọc CSV từ MinIO, thực hiện chuẩn hóa kiểu dữ liệu và ghi vào PostgreSQL.
+3.  **etl_klines_resample.py**: Gộp nến 1m thành các khung thời gian lớn hơn (5m, 1h, 1d).
+4.  **etl_trades.py**: Tính toán các chỉ số giao dịch và phát hiện dòng tiền lớn (Whale Detection).
+5.  **etl_ticker_24h.py**: Xử lý biến động giá trong 24h.
+6.  **analysis_top_coins.py**: Tính toán điểm số (Score) để xếp hạng Top 10 đồng coin tiềm năng.
 
-#### Stage 4 — mart_trade_metrics (Whale Detection)
-- Tính **Money Flow**: phân loại mua chủ động (`is_buyer_maker=false`) vs bán chủ động
-- Phát hiện **Whale Signal**:
-  ```
-  whale_threshold = MAX(avg_trade_size + 2σ, avg_trade_size × 3)
-  whale_buy_ratio = whale_buy_volume / (whale_buy_volume + whale_sell_volume)
-  ```
-  - `> 0.5` → whale đang mua (bullish)
-  - `< 0.5` → whale đang bán (bearish)
-- Ghi vào `mart_trade_metrics` (TRUNCATE + INSERT — snapshot toàn bộ mỗi lần chạy)
+#### Hadoop MapReduce
+Triển khai các tác vụ MapReduce tương đương để xử lý tập dữ liệu CSV nhằm đo lường sự khác biệt về thời gian thực thi so với Spark.
 
-#### Stage 5 — fact_ticker_24h_snapshots
-- Đọc Silver ticker, gắn nhãn `snapshot_time` theo hour-grain
-- Cast các trường giá camelCase → snake_case + `Decimal(30,12)`
-- Dedup theo `(symbol_id, snapshot_time)`, UPSERT vào PostgreSQL
-
-#### Stage 6 — analysis_top_coins
-- Đọc từ PostgreSQL: `fact_klines` (interval 1d) + `mart_trade_metrics` + `dim_symbols`
-- Tính **Long-term Score** từ 5 chỉ số (mỗi chỉ số trọng số 20%):
-
-| Chỉ số | Ý nghĩa |
-|---|---|
-| `total_volume_quote` | Tổng khối lượng giao dịch |
-| `avg_taker_buy_ratio` | Áp lực mua chủ động trung bình |
-| `money_flow` | Dòng tiền ròng |
-| `whale_buy_ratio` | Tỉ lệ mua của whale |
-| `bullish_ratio` | % nến xanh (close > open) |
-
-- Mỗi chỉ số xếp hạng `percent_rank()` toàn universe, lấy trung bình → Long-term Score (0.0–1.0)
-- Gán tín hiệu:
-  - `score ≥ 0.75` → **ACCUMULATING** (tích lũy — tiềm năng tăng)
-  - `score ≤ 0.25` → **DISTRIBUTING** (phân phối — áp lực bán)
-  - Otherwise → **NEUTRAL**
-- Top 10 symbol APPEND vào `mart_top_coins` (lưu lịch sử mỗi lần ETL chạy)
+---
 
 ---
 
@@ -151,12 +81,12 @@ launcher.py
 
 ### Giai đoạn 5 — Visualization Layer (Node.js + React)
 
-**Backend** (`full-stack/BACKEND/`) — Node.js + Express + Prisma ORM:
+**Backend** (`big-data-ui/BACKEND/`) — Node.js + Express + Prisma ORM:
 - REST endpoints: `/klines/:symbol/:interval`, `/ticker/:symbol`, `/top-coins`, `/trade-metrics`
 - Prisma tự đồng bộ schema với PostgreSQL DDL
 - Chạy trong container, đọc read-only từ PostgreSQL
 
-**Frontend** (`full-stack/FRONTEND/`) — React 19 + Vite + TailwindCSS:
+**Frontend** (`big-data-ui/FRONTEND/`) — React 19 + Vite + TailwindCSS:
 - **CandlestickChart**: Canvas-based dùng `lightweight-charts` (TradingView) — xử lý mượt 100k+ nến, hỗ trợ pan/zoom native
 - **TopCoinsChart**: Hiển thị top 10 coin với tín hiệu ACCUMULATING/NEUTRAL/DISTRIBUTING
 - **Dashboard**: Ticker real-time, trade metrics, whale indicator
@@ -184,7 +114,7 @@ dim_symbols (PK: symbol_id)
 
 | Node | RAM | vCPU | Vai trò |
 |---|---|---|---|
-| control1 | 8.7 GB | 5 | Master + Spark Driver + postgreSQL |
+| control1 | 8.7 GB | 4 | Master + Spark Driver + postgreSQL |
 | worker1 | 4 GB | 4 | Spark Executor 1 |
 | worker2 | 4 GB | 4 | Spark Executor 2 |
 | worker3 | 4 GB | 4 | Spark Executor 3 |
@@ -208,136 +138,46 @@ dim_symbols (PK: symbol_id)
 | `postgres-nodeport.yaml` | NodePort service cho external access |
 | `executor-pod-template.yaml` | Tùy chỉnh Executor pod (node selector, tolerations) |
 
-
 ## Cấu trúc thư mục
 
 ```
 BIG-DATA/
-├── main.py                          # Entry point — Producer (REST API)
-├── redpanda_storage.py              # Kafka producer wrapper
-├── rest_collector.py                # Binance REST client (backfill)
-├── ws_collector.py                  # WebSocket client (real-time)
-├── consumer_to_minio.py             # Consumer: Redpanda → MinIO (Bronze + Silver)
-├── silver_schema.py                 # Chuẩn hóa kiểu dữ liệu Parquet
-├── s3_utils.py                      # Tiện ích MinIO
-├── config.py                        # Cấu hình tập trung (ingestion layer)
-├── requirements.txt                 # Python dependencies
-├── Dockerfile                       # Root image (legacy)
-├── build_and_push.sh                # Build + push image từ root
-├── docker-compose.yml               # Local: Redpanda + Console
-├── docker-compose.processing.yml    # Local: Spark + PostgreSQL (test)
+├── BINANCE-DATA-1M-RESTAPI/         # === Ingestion & Processing (Production) ===
+│   ├── main.py                      # Entry point — Producer (REST API)
+│   ├── rest_collector.py            # Binance REST client (backfill)
+│   ├── ws_collector.py              # WebSocket client (real-time)
+│   ├── config.py                    # Cấu hình tập trung
+│   ├── requirements.txt             # Python dependencies
+│   ├── spark_processing/            # Spark ETL (Production Docker Image)
+│   │   ├── jobs/                    # 6-stage ETL pipeline
+│   │   └── build_and_push.sh
+│   ├── k8s/                         # Kubernetes Manifests
+│   └── benchmark/                   # Benchmarking scripts
 │
-├── spark_processing/                # === Spark ETL — Production Docker Image ===
-│   ├── Dockerfile                   # apache/spark:3.5.4 + JARs
-│   ├── config.py                    # Spark config (MinIO endpoint, version)
-│   ├── build_and_push.sh            # Build + push lên Docker Hub
-│   └── jobs/
-│       ├── launcher.py              # Preflight audit + orchestration
-│       ├── run_all.py               # 6-stage pipeline với timing log
-│       ├── etl_utils.py             # SparkSession (S3A, AQE, G1GC)
-│       ├── etl_dim_symbols.py       # Stage 1: Symbol dimension
-│       ├── etl_klines.py            # Stage 2: Fact klines 1m
-│       ├── etl_klines_resample.py   # Stage 3: Resample 1m→5m/15m/30m/1h/4h/1d
-│       ├── etl_trades.py            # Stage 4: Trade metrics + whale detection
-│       ├── etl_ticker_24h.py        # Stage 5: Ticker 24h snapshots
-│       ├── analysis_top_coins.py    # Stage 6: Top 10 scoring + signals
-│       ├── streaming_klines.py      # Spark Structured Streaming (Redpanda → PG)
-│       ├── fast_ping_minio.py       # Kiểm tra kết nối MinIO nhanh
-│       └── test_read_minio.py       # Test đọc Parquet từ MinIO
+├── big-data-ui/                     # === Web Dashboard (Fullstack) ===
+│   ├── BACKEND/                     # Node.js + Express + Prisma ORM
+│   └── FRONTEND/                    # React 19 + Vite + TailwindCSS
 │
-├── spark/                           # === Spark ETL — Development / Local ===
-│   └── jobs/                        # (mirror spark_processing/jobs, dùng local[*])
-│       ├── launcher.py
-│       ├── run_all.py
-│       ├── etl_utils.py
-│       ├── etl_dim_symbols.py
-│       ├── etl_klines.py
-│       ├── etl_klines_resample.py
-│       ├── etl_trades.py
-│       ├── etl_ticker_24h.py
-│       ├── analysis_top_coins.py
-│       ├── streaming_klines.py
-│       ├── fast_ping_minio.py
-│       └── test_read_minio.py
+├── DATA-ANALYZING_VISUALIZING/      # === Analytics & Charts ===
+│   ├── T1/                          # Task 1: Upload & Visualization
+│   ├── T2/                          # Task 2: ETL Performance & Speedup
+│   └── visualize.py                 # Script vẽ biểu đồ tổng hợp
 │
-├── k8s/                             # === Kubernetes Manifests ===
-│   ├── job.yaml                     # Spark Job (Driver + Executors)
-│   ├── rbac.yaml                    # ServiceAccount + Role cho Spark
-│   ├── secret.yaml.template         # Credentials MinIO, PostgreSQL, Binance
-│   ├── configmap.yaml               # Biến môi trường (MinIO endpoint, JDBC URL)
-│   ├── postgres-stack.yaml          # PostgreSQL StatefulSet + PVC + ClusterIP
-│   ├── postgres-nodeport.yaml       # PostgreSQL NodePort (external access)
-│   ├── executor-pod-template.yaml   # Tùy chỉnh Executor pod
-│   └── spark-operator/              # Spark Operator (alternative deploy)
-│       ├── install.sh
-│       ├── rbac.yaml
-│       └── spark-application.yaml
+├── hadoop/                          # === Hadoop MapReduce Implementation ===
+│
+├── Kubernate/                       # === Infrastructure & Cluster Setup ===
+│   ├── 01-setup-control.sh
+│   ├── 02-setup-worker.sh
+│   └── node control/
+│
+├── infra/                           # === Network & Bridge Net Configuration ===
 │
 ├── postgres/
 │   └── init.sql                     # DDL: 6 bảng Gold layer
 │
-├── full-stack/                      # === Web Dashboard ===
-│   ├── BACKEND/                     # Node.js + Express + Prisma ORM
-│   │   ├── Dockerfile
-│   │   ├── docker-compose.yml
-│   │   ├── package.json
-│   │   ├── init.sql
-│   │   ├── prisma/                  # Prisma schema
-│   │   └── src/
-│   │       ├── server.js
-│   │       ├── config/              # database.js, env.js
-│   │       ├── controllers/         # MarketController.js, TopCoinController.js
-│   │       ├── repositories/        # MarketRepository.js, TopCoinRepository.js
-│   │       ├── routes/              # marketRoutes.js, topCoinRoutes.js
-│   │       └── services/            # MarketService.js, TopCoinService.js
-│   └── FRONTEND/                    # React 19 + Vite + TailwindCSS
-│       ├── index.html
-│       ├── vite.config.js
-│       ├── tailwind.config.js
-│       ├── package.json
-│       └── src/
-│           ├── App.jsx
-│           ├── main.jsx
-│           ├── api/                 # marketApi.js
-│           └── components/
-│               ├── CandlestickChart.jsx   # Canvas chart (lightweight-charts)
-│               ├── TopCoinsChart.jsx      # Top 10 coins + signal
-│               ├── Ticker24h.jsx
-│               ├── TradesList.jsx
-│               ├── CoinFilter.jsx
-│               ├── IntervalSelector.jsx
-│               └── SymbolSelector.jsx
-│
-├── code-stream/                     # === Tiện ích thu thập lịch sử ===
-│   ├── stream_binance.py            # Historical data downloader
-│   ├── stream_trades_bulk.py        # Bulk trades downloader
-│   └── requirements.txt
-│
-├── benchmark/                       # === Benchmark Spark vs Hadoop ===
-│   ├── BENCHMARK_CRITERIA.md        # Tiêu chí đánh giá
-│   ├── run_benchmark.py             # Entry point benchmark
-│   ├── bench_etl.py                 # Đo thời gian ETL
-│   ├── bench_upload.py              # Đo thời gian upload CSV → MinIO
-│   ├── preflight.py                 # Kiểm tra điều kiện trước khi chạy
-│   ├── trigger_spark.py             # Kích hoạt Spark Job qua K8s API
-│   ├── upload_to_minio.py           # Upload dataset CSV
-│   ├── verify.py                    # Xác minh kết quả
-│   ├── log_results.py               # Ghi kết quả ra CSV
-│   ├── cleanup.py                   # Dọn dẹp sau benchmark
-│   ├── run_bench.sh / run_bench.bat # Script chạy benchmark
-│   ├── templates/                   # spark_submit_cmd.sh.tpl, executor-pod-template.yaml
-│   └── results/                     # checkpoint.json, upload_runs.csv, upload_summary.csv
-│
-├── scripts/                         # === Công cụ vận hành ===
-│   ├── scan_silver_schemas.py       # Phát hiện Parquet schema drift
-│   ├── rewrite_mixed_parquet.py     # Sửa DOUBLE→STRING in-place trên MinIO
-│   └── setup_control_spark.sh       # Cài đặt Spark trên control node
-│
-├── hadoop/
-│   └── bin/                         # winutils.exe, hadoop.dll (Windows compat)
-├── scratch/
-│   └── emergency_ingest_v2.py       # Code thử nghiệm
+├── spark_processing/                # (Mirror/Shortcut cho Spark jobs)
 ├── DATA_DICTIONARY.md               # Mô tả chi tiết các trường dữ liệu
-└── .env.example                     # Template biến môi trường
+├── .env                             # Cấu hình biến môi trường
+├── .gitignore                       # Danh sách file bỏ qua
+└── README.md
 ```
-

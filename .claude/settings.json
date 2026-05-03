@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\BINANCE-DATA-1M-RESTAPI\\\\\\\\k8s\\\\\\\\\")",
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\BINANCE-DATA-1M-RESTAPI\\\\\\\\spark\\\\\\\\\")",
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\BINANCE-DATA-1M-RESTAPI\\\\\\\\spark_processing\\\\\\\\jobs\\\\\\\\\")",
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\BINANCE-DATA-1M-RESTAPI\\\\\\\\postgres\\\\\\\\\")",
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\Stage 6\\\\\\\\\")",
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\Stage 6\\\\\\\\FRONTEND\\\\\\\\\")",
+      "Bash(ls -la \"d:\\\\\\\\HK2_2025-2026\\\\\\\\DLL\\\\\\\\Dự án nhóm\\\\\\\\Stage 6\\\\\\\\BACKEND\\\\\\\\\")",
+      "Bash(python scripts/scan_silver_schemas.py --topic klines --out /tmp/klines_scan.csv)",
+      "Bash(python scripts/rewrite_mixed_parquet.py --input /tmp/klines_scan.csv --dry-run --limit 5)",
+      "Bash(python scripts/rewrite_mixed_parquet.py --input /tmp/klines_scan.csv)",
+      "Bash(PYTHONIOENCODING=utf-8 python scripts/rewrite_mixed_parquet.py --input /tmp/klines_scan.csv)",
+      "Bash(PYTHONIOENCODING=utf-8 python scripts/scan_silver_schemas.py --topic klines --out /tmp/klines_scan_after.csv)",
+      "Bash(git init *)",
+      "Bash(git checkout *)",
+      "Bash(git rm *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(python -c ' *)",
+      "Bash(git commit *)",
+      "Bash(python -u benchmark/bench_upload.py --data-root \"d:/HK2_2025-2026/DLL/Project/DATA_SPLIT\" --datasets 2GB 6GB 8GB 10GB 12GB --runs 3 --workers 4 --run-retries 1 --retry-delay 60)",
+      "Bash(set MINIO_SECRET_KEY=Bigdata@MinIO2025)",
+      "Bash(MINIO_ENDPOINT=\"100.74.195.110:30900\" MINIO_ACCESS_KEY=\"minioadmin\" MINIO_SECRET_KEY=\"Bigdata@MinIO2025\" MINIO_BUCKET=\"binance\" python -u benchmark/bench_upload.py --data-root \"d:/HK2_2025-2026/DLL/Project/DATA_SPLIT\" --datasets 2GB 6GB 8GB 10GB 12GB --runs 3 --workers 4 --run-retries 1 --retry-delay 60)",
+      "Bash(MINIO_ENDPOINT=\"100.74.195.110:30900\" MINIO_ACCESS_KEY=\"minioadmin\" MINIO_SECRET_KEY=\"Bigdata@MinIO2025\" MINIO_BUCKET=\"binance\" python -u benchmark/bench_upload.py --data-root \"d:/HK2_2025-2026/DLL/Project/DATA_SPLIT\" --datasets 2GB 6GB 8GB 10GB 12GB --runs 5 --workers 4 --run-retries 2 --retry-delay 90)",
+      "Bash(MINIO_ENDPOINT=\"100.74.195.110:30900\" MINIO_ACCESS_KEY=\"minioadmin\" MINIO_SECRET_KEY=\"Bigdata@MinIO2025\" MINIO_BUCKET=\"binance\" python -u benchmark/bench_upload.py --data-root \"d:/HK2_2025-2026/DLL/Project/DATA_SPLIT\" --datasets 250MB 500MB 1GB 2GB 6GB 8GB 10GB 12GB --runs 5 --workers 4 --run-retries 2 --retry-delay 90)",
+      "Bash(ssh -p 2222 osboxes@127.0.0.1 \"ip route show | grep 10.42; echo '---'; ip route show | grep tailscale\")",
+      "Bash(sshpass -p \"osboxes.org\" ssh -p 2222 -o StrictHostKeyChecking=no osboxes@127.0.0.1 \"echo 'connected'\")",
+      "Bash(where plink *)",
+      "Bash(where putty *)",
+      "Bash(python3 -c \"import paramiko; print\\('paramiko ok'\\)\")"
+    ]
+  }
+}
