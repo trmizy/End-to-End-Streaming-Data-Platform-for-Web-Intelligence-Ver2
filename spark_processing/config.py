@@ -26,17 +26,6 @@ VERSION = "v1.5.0-csv-bench - CSV batch benchmark (flat DATA_SPLIT layout, clien
 # ── Diagnostics Toggle ────────────────────────────────────────────────────────
 DEBUG_DIAGNOSTIC = os.getenv("DEBUG_DIAGNOSTIC", "false").lower() == "true"
 
-# ── Order book depth levels ───────────────────────────────────────────────────
-DEPTH_LEVELS = 20
-
-# ── WebSocket ─────────────────────────────────────────────────────────────────
-MAX_STREAMS_PER_CONNECTION = 200   # Binance limit: 1024, dùng 200 để an toàn
-WS_RECONNECT_DELAY         = 5     # back-off ban đầu (giây)
-WS_MAX_RECONNECTS          = 20
-
-# ── REST concurrency (tránh rate limit 1200 weight/phút) ─────────────────────
-REST_CONCURRENCY = 10              # max 10 request REST đồng thời
-
 # ── Periodic REST refresh (giây) ─────────────────────────────────────────────
 # ── MinIO Storage (Spark Processing) ──────────────────────────────────────────
 MINIO_ENDPOINT   = os.getenv("MINIO_ENDPOINT", "localhost:9000")
